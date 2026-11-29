@@ -33,6 +33,17 @@ export enum WSEventName {
     createMessage = "createMessage",
     measurementUpdated = "measurementUpdated",
     measurementsUpdated = "measurementsUpdated",
+    // requests on the map shown, answered once by `requestId`: a create or update with the changed
+    // object (`measurementUpdated`, `areaEffectUpdated`), a delete with its own name, a refusal with
+    // `requestFailed`. A player changes only what they placed (`AppState.mayChange…`) and sends
+    // only some keys: a measurement's id, type, color and data; an area effect's id, shape, color,
+    // x, y, angle, length, radius, width, source (a token they control) and reference
+    createMeasurement = "createMeasurement",
+    updateMeasurement = "updateMeasurement",
+    deleteMeasurement = "deleteMeasurement",
+    createAreaEffect = "createAreaEffect",
+    updateAreaEffect = "updateAreaEffect",
+    deleteAreaEffect = "deleteAreaEffect",
     trackedObjectCreated = "trackedObjectCreated",
     trackedObjectUpdated = "trackedObjectUpdated",
     trackedObjectDeleted = "trackedObjectDeleted",

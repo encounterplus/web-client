@@ -7,6 +7,8 @@ import { Message } from './message'
 import { SquareGrid } from 'src/app/core/map/models/square-grid'
 import { TrackedObject } from './tracked-object'
 import { Token } from './token'
+import { Measurement } from './measurement'
+import { AreaEffect } from './area-effect'
 import { signal } from '@angular/core'
 
 export enum ViewMode {
@@ -111,6 +113,67 @@ export class AppState {
    */
   mayShowEntity(token: Token): boolean {
     return token.reference != null && (this.isGM || this.controls(token))
+  }
+
+  /**
+   * Whether this client may change or delete a measurement: the GM any, a signed-in player one
+   * they drew. As the app decides (`WebServerManager.mayChange(createdBy:access:)`), so the client
+   * offers only what the app accepts; nobody changes anything while the map isn't interactive.
+   */
+  mayChangeMeasurement(measurement: Measurement): boolean {
+    if (this.screen.interaction == ScreenInteraction.none) {
+      return false
+    }
+    return this.isGM || this.placedByMe(measurement.createdBy)
+  }
+
+  /**
+   * Whether this client may change or delete an area effect: the GM any; a signed-in player one
+   * they placed, or one coming from a token they may move — any token with every interaction
+   * allowed, else one they control — never a locked one. As the app decides
+   * (`WebServerManager.mayChange(createdBy:sourceEntityId:…)`).
+   */
+  mayChangeAreaEffect(effect: AreaEffect): boolean {
+    if (this.screen.interaction == ScreenInteraction.none) {
+      return false
+    }
+    if (this.isGM) {
+      return true
+    }
+    if (effect.locked) {
+      return false
+    }
+    if (this.placedByMe(effect.createdBy)) {
+      return true
+    }
+    // an effect no token gave off, and no player placed, is the GM's
+    const source = effect.source ? this.map?.tokens.find(token => token.id == effect.source) : undefined
+    return source != null && this.maySource(source)
+  }
+
+  /**
+   * Whether this client may name a token as an area effect's `source`, and change effects coming
+   * from it: the GM any token; a signed-in player any with every interaction allowed, else one they
+   * control. The app's own rule (`WebServerManager.mayMove`), which, unlike dragging tokens here
+   * (`TokenView`), allows players hostile tokens too.
+   */
+  maySource(token: Token): boolean {
+    if (this.screen.interaction == ScreenInteraction.none) {
+      return false
+    }
+    if (this.isGM) {
+      return true
+    }
+    if (!this.tokenControl) {
+      // a guest, who can't play
+      return false
+    }
+    return this.screen.interaction == ScreenInteraction.all || this.controls(token)
+  }
+
+  /** Whether `createdBy` names the signed-in player. */
+  private placedByMe(createdBy: string | undefined): boolean {
+    return createdBy != null && createdBy == this.tokenControl?.playerId
   }
 
   /** The tokens on the map this client controls. */

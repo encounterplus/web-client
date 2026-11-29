@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, filter, first, timeout } from 'rxjs';
+import { firstValueFrom } from 'rxjs';
 import { DataService } from './data.service';
 import { WSEventName } from '../models/wsevent';
 
@@ -113,8 +113,6 @@ export class SessionService {
   /** Whether a client may stay a guest without a code, so the sign-in dialog offers to continue as one. */
   readonly allowsGuests = computed(() => this.server()?.auth.guest !== 'code');
 
-  private requestCounter = 0;
-
   /** A join link's code, signed in with on the first connection (`signInWithLink`). */
   linkCode: string | null = linkCode;
 
@@ -154,7 +152,7 @@ export class SessionService {
       return { refused: false };
     }
     try {
-      const answer = await this.request(WSEventName.authenticate, { accessToken: token });
+      const answer = await this.data.request(WSEventName.authenticate, { accessToken: token });
       if (answer.name === WSEventName.authenticated) {
         this.session.set(answer.data as Session);
         return { refused: false };
@@ -335,20 +333,5 @@ export class SessionService {
     } catch {
       // no storage, as in a private window: signed in until the page closes
     }
-  }
-
-  // MARK: Socket requests
-
-  /** Sends a request on the socket and waits for its answer, by `responseId`. */
-  private request(name: WSEventName, data: any): Promise<{ name: WSEventName; data: any }> {
-    this.requestCounter += 1;
-    const requestId = `wc${Date.now().toString(36)}-${this.requestCounter}`;
-    const answer = firstValueFrom(this.data.events$.pipe(
-      filter((event) => event?.responseId === requestId),
-      first(),
-      timeout(5000),
-    ));
-    this.data.send({ name, requestId, data });
-    return answer;
   }
 }

@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
-import { DataService, deepMerge } from './data.service';
+import { DataService, deepMerge, RequestError, socketRequest } from './data.service';
+import { Subject } from 'rxjs';
+import { WSEvent, WSEventName } from '../models/wsevent';
 import { Game } from '../models/game';
 import { minimalCombatant, minimalGame } from '../models/testing/fixtures';
 
@@ -14,6 +16,61 @@ describe('DataService', () => {
 
   it('should be created', () => {
     expect(service).toBeTruthy();
+  });
+
+  describe('socket requests', () => {
+    let events$: Subject<WSEvent>;
+    let sent: WSEvent[];
+
+    beforeEach(() => {
+      events$ = new Subject<WSEvent>();
+      sent = [];
+      // the socket itself, so nothing connects
+      service.events$ = events$;
+      service.send = (event: WSEvent) => { sent.push(event); };
+    });
+
+    /** Answers the last request sent. */
+    function answer(name: WSEventName, data: any) {
+      events$.next({ name, data, responseId: sent[sent.length - 1].requestId });
+    }
+
+    it('sends a fresh request id each time and takes only the answer carrying it', async () => {
+      const first = service.request(WSEventName.createMeasurement, { id: 'm1' });
+      const second = service.request(WSEventName.createMeasurement, { id: 'm2' });
+      expect(sent.length).toBe(2);
+      expect(sent[0].requestId).toBeTruthy();
+      expect(sent[0].requestId).not.toBe(sent[1].requestId);
+
+      // a broadcast without a responseId, and the second answer, come first
+      events$.next({ name: WSEventName.measurementsUpdated, data: [] });
+      answer(WSEventName.measurementUpdated, { id: 'm2' });
+      events$.next({ name: WSEventName.measurementUpdated, data: { id: 'm1' }, responseId: sent[0].requestId });
+
+      expect((await first).data).toEqual({ id: 'm1' });
+      expect((await second).data).toEqual({ id: 'm2' });
+    });
+
+    it('rejects when no answer comes in time', async () => {
+      await expectAsync(socketRequest(service, WSEventName.deleteMeasurement, { id: 'm1' }, 10)).toBeRejected();
+    });
+
+    it('answers a change with the object the app answered with', async () => {
+      const change = service.change(WSEventName.updateAreaEffect, { id: 'e1', x: 10 });
+      expect(sent[0].name).toBe(WSEventName.updateAreaEffect);
+      expect(sent[0].data).toEqual({ id: 'e1', x: 10 });
+      answer(WSEventName.areaEffectUpdated, { id: 'e1', x: 10 });
+      expect(await change).toEqual({ id: 'e1', x: 10 });
+    });
+
+    it("throws a refused change with the app's message and code", async () => {
+      const change = service.change(WSEventName.deleteAreaEffect, { id: 'e1' });
+      answer(WSEventName.requestFailed, { code: 'notAllowed', message: 'The area effect is locked.' });
+      const error = await change.then(() => null, (error) => error);
+      expect(error instanceof RequestError).toBeTrue();
+      expect(error.message).toBe('The area effect is locked.');
+      expect(error.code).toBe('notAllowed');
+    });
   });
 
   describe('pageUrl', () => {

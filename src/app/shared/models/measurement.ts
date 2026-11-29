@@ -12,4 +12,6 @@ export interface Measurement {
     color: string
     hidden: boolean
     data: Array<number>;
+    /** The player who drew it, as their player id; absent for the GM's. Set by the app, never sent. */
+    createdBy?: string
 }

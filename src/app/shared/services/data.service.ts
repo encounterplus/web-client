@@ -1,8 +1,8 @@
 import { EventEmitter, Injectable } from '@angular/core';
 import { ApiData } from '../models/api-data';
-import { Observable, Subject, BehaviorSubject, timer, throwError, Subscription } from 'rxjs';
-import { catchError, skip, filter, tap, distinctUntilChanged, switchMap, retryWhen, repeat, retry } from 'rxjs/operators';
-import { WSEvent } from '../models/wsevent';
+import { Observable, Subject, BehaviorSubject, timer, throwError, Subscription, firstValueFrom } from 'rxjs';
+import { catchError, skip, filter, tap, distinctUntilChanged, switchMap, retryWhen, repeat, retry, first, timeout } from 'rxjs/operators';
+import { WSEvent, WSEventName } from '../models/wsevent';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
 import { webSocket } from 'rxjs/webSocket';
 import { AppState } from '../models/app-state';
@@ -160,9 +160,70 @@ export class DataService {
     this.ws.next(event);
   }
 
+  /**
+   * Sends a request on the socket and waits for its answer, matched by `responseId`: whatever the
+   * app answers, `requestFailed` included. Rejects only when no answer comes in time.
+   */
+  public request(name: WSEventName, data: any, wait = requestTimeout): Promise<WSEvent> {
+    return socketRequest(this, name, data, wait);
+  }
+
+  /**
+   * Sends a change — creating, updating or deleting a measurement or an area effect — and answers
+   * what the app answered with: the changed object, or nothing for a delete.
+   *
+   * @throws A `RequestError` with the app's message when it refuses, or when no answer comes, for
+   *   the caller to show: the change didn't happen.
+   */
+  public async change(name: WSEventName, data: any): Promise<any> {
+    let answer: WSEvent;
+    try {
+      answer = await this.request(name, data);
+    } catch {
+      throw new RequestError("The app didn't answer. Check the connection.", 'noAnswer');
+    }
+    if (answer.name === WSEventName.requestFailed) {
+      throw new RequestError(answer.data?.message || "The app refused the change.", answer.data?.code ?? 'failed');
+    }
+    return answer.data;
+  }
+
   public showEntity(token: Token) {
     this.showEntityEmitter.emit(token)
   }
+}
+
+/** How long a socket request waits for its answer, in milliseconds. */
+const requestTimeout = 5000;
+
+/** Makes request ids unique within the page, across every socket and connection. */
+let requestCounter = 0;
+
+/**
+ * A socket request the app refused or never answered. `code` is the app's failure code
+ * (`notAllowed`, `noSuchEntity`, `invalidRequest`, …), or `noAnswer` when none came in time.
+ */
+export class RequestError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+    this.name = 'RequestError';
+  }
+}
+
+/**
+ * Sends `name` with a fresh `requestId` and answers the first event carrying it back as
+ * `responseId`. Listens before sending, so a quick answer isn't missed.
+ */
+export function socketRequest(socket: { events$: Observable<WSEvent>, send(event: WSEvent): void }, name: WSEventName, data: any, wait = requestTimeout): Promise<WSEvent> {
+  requestCounter += 1;
+  const requestId = `wc${Date.now().toString(36)}-${requestCounter}`;
+  const answer = firstValueFrom(socket.events$.pipe(
+    filter((event) => event?.responseId === requestId),
+    first(),
+    timeout(wait),
+  ));
+  socket.send({ name, requestId, data });
+  return answer;
 }
 
 export function deepMerge<T>(target: T, patch: Partial<T>): T {

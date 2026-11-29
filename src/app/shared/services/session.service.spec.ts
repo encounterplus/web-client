@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Subject } from 'rxjs';
 import { SessionService, ServerInfo, splitLinkCode } from './session.service';
-import { DataService } from './data.service';
+import { DataService, socketRequest } from './data.service';
 import { WSEvent, WSEventName } from '../models/wsevent';
 
 const server: ServerInfo = { id: 'server-1', version: '5.0', auth: { guest: 'open' } };
@@ -12,6 +12,7 @@ const server: ServerInfo = { id: 'server-1', version: '5.0', auth: { guest: 'ope
 function dataStub() {
   const events$ = new Subject<WSEvent>();
   const sent: WSEvent[] = [];
+  const socket = { events$, send: (event: WSEvent) => { sent.push(event); } };
   return {
     remoteHost: 'localhost:8080',
     protocol: 'http:',
@@ -19,7 +20,8 @@ function dataStub() {
     accessToken: null as string | null,
     events$,
     sent,
-    send: (event: WSEvent) => sent.push(event),
+    send: socket.send,
+    request: (name: WSEventName, data: any) => socketRequest(socket, name, data),
     /** Answers the last request sent. */
     answer(name: WSEventName, data: any) {
       events$.next({ name, data, responseId: sent[sent.length - 1].requestId });
