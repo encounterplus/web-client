@@ -42,6 +42,16 @@ export class HexGrid extends Grid implements GridInterface {
         return new Hex(q, r, -q - r);
     }
 
+    /**
+     * Cube distance between the hexes holding two points, each rounded to its hex — `position`
+     * doesn't round, so it can't be used for this.
+     */
+    cellDistance(ax: number, ay: number, bx: number, by: number): number {
+        const a = this.hex(new PIXI.Point(ax, ay)).round()
+        const b = this.hex(new PIXI.Point(bx, by)).round()
+        return a.distance(b)
+    }
+
     center(hex: Hex):PIXI.Point {
         var M:Orientation = this.orientation;
         var x:number = (M.f0 * hex.q + M.f1 * hex.r) * this.size;

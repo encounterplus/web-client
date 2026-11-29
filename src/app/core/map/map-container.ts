@@ -34,8 +34,10 @@ import { MeasurementView } from './views/measurement-view';
 import { PathsLayer } from './layers/paths-layer';
 import { View } from './views/view';
 import { AssetVideo } from 'src/app/shared/models/asset';
+import { MeasureTool, MeasureToolHost } from './tools/measure-tool';
+import type { Viewport } from 'pixi-viewport';
 
-export class MapContainer extends Layer {
+export class MapContainer extends Layer implements MeasureToolHost {
 
   mapLayer: Layer
   mapTexture!: PIXI.RenderTexture
@@ -60,6 +62,8 @@ export class MapContainer extends Layer {
   drawingsLayer: DrawingsLayer
   markersLayer: MarkersLayer
   measurementsLayer: MeasurementsLayer
+  /** What a drawing tool is drawing, above everything placed. */
+  toolLayer: Layer
 
   overlaySprite: PIXI.Sprite
 
@@ -74,6 +78,10 @@ export class MapContainer extends Layer {
 
   activePointer: Pointer | null = null
   activeTool: Tool | null = null
+  measureTool: MeasureTool
+
+  /** Shows an error to the user; set by the map component, which has the toasts. */
+  onError?: (message: string) => void
 
   turned: TokenView | null = null
   msk: PIXI.Graphics | null = null
@@ -121,6 +129,9 @@ export class MapContainer extends Layer {
     this.addChild(this.effectsLayer)
     this.playersLayer = new TokensLayer(this.dataService)
     this.addChild(this.playersLayer)
+    this.toolLayer = new Layer()
+    this.addChild(this.toolLayer)
+    this.measureTool = new MeasureTool(this)
 
     this.addChild(this.overlaySprite)
 
@@ -129,6 +140,7 @@ export class MapContainer extends Layer {
 
     this
       .on('pointerup', this.onPointerUp)
+      .on('pointerupoutside', this.onPointerUp)
       .on('pointerdown', this.onPointerDown)
       // .on('pointermove', this.onPointerMove)
   }
@@ -136,15 +148,61 @@ export class MapContainer extends Layer {
   setActiveTool(tool: Tool) {
     console.debug(`changing active tool ${tool}`)
 
+    if (tool != Tool.measure) {
+      this.endToolGesture()
+      this.measureTool.cancel()
+    }
     this.activeTool = tool
-    this.eventMode = this.activeTool == Tool.pointer ? "static" : "passive"
+    // every tool but moving takes presses on the map itself, never on what is on it
+    this.eventMode = this.activeTool == Tool.move ? "passive" : "static"
     this.interactiveChildren = this.activeTool == Tool.move
+  }
+
+  // MARK: MeasureToolHost
+
+  change(name: WSEventName, data: any): Promise<any> {
+    return this.dataService.change(name, data)
+  }
+
+  async redrawMeasurements() {
+    this.measurementsLayer.update()
+    await this.measurementsLayer.draw()
+  }
+
+  showError(message: string) {
+    this.onError?.(message)
+  }
+
+  /** The viewport holding the map, whose dragging a tool pauses while it draws. */
+  private get viewport(): Viewport | null {
+    const parent = this.parent as Viewport | null
+    return parent?.plugins ? parent : null
+  }
+
+  /** Starts a drawing tool's gesture: pointer moves come here, and the map stops panning. */
+  private beginToolGesture() {
+    this.dragging = true
+    this.on('pointermove', this.onPointerMove)
+    this.viewport?.plugins.pause('drag')
+  }
+
+  private endToolGesture() {
+    if (!this.dragging) {
+      return
+    }
+    this.dragging = false
+    this.off('pointermove', this.onPointerMove)
+    this.viewport?.plugins.resume('drag')
   }
 
   update(state: AppState) {
     this.state = state
 
     console.debug("updating map")
+    if (this.map?.id != this.state.map?.id) {
+      // a measurement drawn on the map before belongs to no map now
+      this.measureTool.cancel()
+    }
     this.map = this.state.map
 
     if (this.map == null) {
@@ -497,6 +555,14 @@ export class MapContainer extends Layer {
   }
 
   onPointerUp(event: any) {
+    if (this.activeTool == Tool.measure) {
+      // the gesture ends whether or not a measurement was being drawn: the map pans again
+      event.stopPropagation();
+      this.endToolGesture()
+      this.measureTool.end(event.getLocalPosition(this))
+      return
+    }
+
     this.dragging = false;
     this.off('pointermove', this.onPointerMove)
 
@@ -517,6 +583,13 @@ export class MapContainer extends Layer {
   }
 
   onPointerDown(event: any) {
+    if (this.activeTool == Tool.measure) {
+      event.stopPropagation();
+      this.beginToolGesture()
+      this.measureTool.begin(event.getLocalPosition(this))
+      return
+    }
+
     // notice: shift key no longer works, as the container event mode is passive by default
     if (event.data.originalEvent.shiftKey || this.activeTool == Tool.pointer) {
       event.stopPropagation();
@@ -548,6 +621,12 @@ export class MapContainer extends Layer {
   }
 
   onPointerMove(event: any) {
+    if (this.measureTool.isDrawing) {
+      event.stopPropagation();
+      this.measureTool.move(event.getLocalPosition(this))
+      return
+    }
+
     if (this.dragging && this.activePointer) {
       event.stopPropagation();
 

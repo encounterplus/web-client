@@ -22,6 +22,25 @@ export class SquareGrid extends Grid implements GridInterface {
         return new PIXI.Point(px, py)
     }
     
+    /**
+     * The cell holding a point, as the app finds it for measuring: no `Math.abs`, unlike
+     * `position`, which token paths use, and clamped to 0…1024 as the app clamps it.
+     */
+    cell(x: number, y: number): PIXI.Point {
+        const clamp = (value: number) => Math.min(Math.max(value, 0), 1024)
+        return new PIXI.Point(
+            clamp(Math.floor((x - this.offsetX) / this.size)),
+            clamp(Math.floor((y - this.offsetY) / this.size)),
+        )
+    }
+
+    /** Every step one cell, diagonals too (5-5-5), as the app counts. */
+    cellDistance(ax: number, ay: number, bx: number, by: number): number {
+        const a = this.cell(ax, ay)
+        const b = this.cell(bx, by)
+        return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+    }
+
     gridGraphics(width: number, height: number): PIXI.Graphics {
         let graphics = new PIXI.Graphics();
         // TODO: implement corners style with dashed line

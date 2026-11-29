@@ -45,6 +45,11 @@ export abstract class Grid implements GridInterface {
     abstract get adjustedSize(): PIXI.Size
     abstract get pixelRatio(): number
     abstract position(x: number, y: number): PIXI.Point
+    /**
+     * How many cells apart the cells holding two points are, as the app counts a grid measurement
+     * (`SquareGrid`/`HexGrid` `distance(from:to:)` there).
+     */
+    abstract cellDistance(ax: number, ay: number, bx: number, by: number): number
     abstract gridGraphics(width: number, height: number): PIXI.Graphics
     abstract pathGraphics(path: Array<number>, gridSize: GridSize, color: number, graphics: PIXI.Graphics): PIXI.Graphics
     abstract sizeFromGridSize(gridSize: GridSize): PIXI.Size

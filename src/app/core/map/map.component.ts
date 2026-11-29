@@ -84,6 +84,7 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
 
       // create map container
       this.mapContainer = new MapContainer(this.dataService);
+      this.mapContainer.onError = (message) => this.toastService.showError(message);
       this.trackedObjectsContainer = new TrackedObjectsContainer(this.dataService, this.state)
 
       // add the viewport to the stage

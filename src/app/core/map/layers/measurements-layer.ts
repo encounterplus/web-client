@@ -34,6 +34,10 @@ export class MeasurementsLayer extends Layer {
     }
 
     clear() {
+        // each view holds a text texture, which removing alone would leak on every redraw
+        for (const view of this.views) {
+            view.destroy({ children: true })
+        }
         this.views = []
         this.removeChildren();
     }

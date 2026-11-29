@@ -58,7 +58,8 @@ export class Utils {
     static userColor(): string {
         let color = localStorage.getItem("userColor")
         if (!color) {
-            color = '#' + (Math.random() * 0xFFFFFF << 0).toString(16)
+            // six digits always: the app reads `#rrggbb`, and a short value was possible before
+            color = '#' + (Math.random() * 0xFFFFFF << 0).toString(16).padStart(6, '0')
             localStorage.setItem("userColor", color)
         }
         return color

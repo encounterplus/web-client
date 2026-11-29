@@ -33,6 +33,20 @@
 
     <input type="radio" value="pointer" class="btn-check" id="btnradio2" autocomplete="off" [(ngModel)]="activeTool" (ngModelChange)="activeToolChanged($event)">
     <label class="btn btn-dark" for="btnradio2"> <i class="fa fa-magic"></i></label>
+
+    @if (showsDrawingTools) {
+      <div class="btn-group" ngbDropdown role="group" placement="bottom-start">
+        <button type="button" id="measure-tool" class="btn btn-dark" [class.active]="activeTool == Tool.measure" (click)="selectTool(Tool.measure)" title="Measure" aria-label="Measure">
+          <i class="fa fa-arrows-h"></i>
+        </button>
+        <button type="button" class="btn btn-dark dropdown-toggle-split" ngbDropdownToggle aria-label="Measure options"></button>
+        <div ngbDropdownMenu>
+          @for (type of measurementTypes; track type.value) {
+            <button ngbDropdownItem [class.active]="measurementType == type.value" (click)="chooseMeasurementType(type.value)">{{ type.label }}</button>
+          }
+        </div>
+      </div>
+    }
   </div>
 
   @if (state.map?.video) {
