@@ -35,6 +35,19 @@ describe('TokenView taps and drags', () => {
     view.updateInteraction();
   }
 
+  it("leaves the map's pointer events alone, which the move and drawing tools need", () => {
+    state.screen.interaction = ScreenInteraction.token;
+    place();
+    const map = view.parent!.parent!;
+    map.eventMode = 'static';
+    tap();
+    expect(map.eventMode).toBe('static');
+    const down = pointer('pointerdown', 10, 10);
+    view.onDragStart(down);
+    view.onDragEnd(pointer('pointerupoutside', 200, 200));
+    expect(map.eventMode).toBe('static');
+  });
+
   function pointer(type: string, x: number, y: number, extra: object = {}) {
     const event: any = {
       type, pointerId: 1, global: { x, y }, shiftKey: false,

@@ -701,10 +701,9 @@ export class TokenView extends View {
     }
     event.stopPropagation()
 
-    // follow the pointer across the map, to start dragging once it moves
-    if (this.parent?.parent) {
-      this.parent.parent.eventMode = 'static'
-    }
+    // follow the pointer across the map, to start dragging once it moves; the map always takes
+    // pointer events (MapContainer), so its mode is left alone — turning it passive afterwards
+    // stopped the move and drawing tools from getting presses on the map
     this.parent?.parent?.off('pointermove', this.onDragMove)
     this.parent?.parent?.on('pointermove', this.onDragMove)
   }
@@ -718,9 +717,6 @@ export class TokenView extends View {
 
     // remove pointer move event
     this.parent?.parent?.off('pointermove', this.onDragMove)
-    if (this.parent?.parent) {
-      this.parent.parent.eventMode = 'passive'
-    }
 
     if (this.controlled) {
       return

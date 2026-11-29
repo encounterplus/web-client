@@ -159,6 +159,7 @@ export class MapContainer extends Layer implements MapToolHost {
     this
       .on('pointerup', this.onPointerUp)
       .on('pointerupoutside', this.onPointerUp)
+      .on('pointercancel', this.onPointerCancel)
       .on('pointerdown', this.onPointerDown)
       // .on('pointermove', this.onPointerMove)
   }
@@ -651,6 +652,25 @@ export class MapContainer extends Layer implements MapToolHost {
       // remove pointer
       this.activePointer = null;
     }
+  }
+
+  /**
+   * A press the browser took over — a system gesture, a pinch — so no release comes: whatever it
+   * was drawing or dragging is dropped, and the map pans again.
+   */
+  onPointerCancel(event: any) {
+    const tool = this.drawingTool ?? this.movePress?.tool
+    this.movePress = undefined
+    this.endToolGesture()
+    tool?.cancel()
+
+    if (this.activePointer) {
+      this.activePointer.state = ControlState.end
+      this.dataService.send({ name: WSEventName.pointerUpdated, data: this.activePointer })
+      this.activePointer = null
+    }
+    this.dragging = false
+    this.off('pointermove', this.onPointerMove)
   }
 
   onPointerDown(event: any) {
