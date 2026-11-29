@@ -53,6 +53,13 @@ describe('AreaEffectTool', () => {
       expect(host.sent[0].data.width).toBe(50)
     })
 
+    it("places in the signed-in player's colour", () => {
+      host.state.playerColor = '#ff8800'
+      tool.begin({ x: 0, y: 0 }, true)
+      tool.end({ x: 200, y: 0 }, true)
+      expect(host.sent[0].data.color).toBe('#ff8800')
+    })
+
     it('places freely without snapping', () => {
       tool.begin({ x: 37, y: 12 }, false)
       tool.end({ x: 157, y: 12 }, false)

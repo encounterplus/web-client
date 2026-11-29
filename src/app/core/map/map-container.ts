@@ -686,7 +686,7 @@ export class MapContainer extends Layer implements MapToolHost {
         id: uuidv4(),
         x: newPosition.x | 0,
         y: newPosition.y | 0,
-        color: Utils.userColor(),
+        color: this.state.userColor,
         source: localStorage.getItem("userName") ?? "",
         state: ControlState.start,
       };

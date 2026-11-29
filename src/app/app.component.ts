@@ -150,6 +150,7 @@ export class AppComponent implements OnInit, AfterViewInit {
     effect(() => {
       this.state.tokenControl = tokenControl(this.session.session())
       this.state.isGM = this.session.isGM()
+      this.state.playerColor = this.session.session()?.player?.color || undefined
       // the map reads no signals of its own for this effect to follow
       untracked(() => {
         this.tokenControlChanged()
@@ -1227,7 +1228,8 @@ export class AppComponent implements OnInit, AfterViewInit {
 
         // update color
         let name = localStorage.getItem("userName") || "Unknown";
-        let color = Utils.userColor();
+        // read from the session itself: the effect copying it onto the state may not have run yet
+        let color = this.session.session()?.player?.color || Utils.userColor();
         this.dataService.send({ name: WSEventName.clientUpdated, data: { name: name, color: color, runMode: this.state.runMode, device: this.state.device, screenWidth: innerWidth, screenHeight: innerHeight } });
 
         const storedReadMessages = localStorage.getItem("readMessages");

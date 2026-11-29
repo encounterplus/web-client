@@ -59,6 +59,13 @@ describe('MeasureTool', () => {
       expect(host.toolLayer.children.length).toBe(0)
     })
 
+    it("draws in the signed-in player's colour", () => {
+      host.state.playerColor = '#ff8800'
+      tool.begin({ x: 0, y: 0 }, false)
+      tool.end({ x: 200, y: 0 }, false)
+      expect(host.sent[0].data.color).toBe('#ff8800')
+    })
+
     it('counts on the grid unless the user chose precise', () => {
       tool.begin({ x: 0, y: 0 }, false)
       tool.end({ x: 200, y: 0 }, false)

@@ -10,6 +10,7 @@ import { Token } from './token'
 import { Measurement } from './measurement'
 import { AreaEffect } from './area-effect'
 import { signal } from '@angular/core'
+import { Utils } from '../utils'
 
 export enum ViewMode {
   dm = "dm",
@@ -87,6 +88,17 @@ export class AppState {
 
   /** Whether the client is signed in as the GM, from its session. */
   isGM = false
+
+  /** The signed-in account's colour (`#rrggbb`), as the GM set it in the app; from the session. */
+  playerColor?: string
+
+  /**
+   * The colour this client draws in — its pointer, measurements and area effects: the signed-in
+   * account's, as the app shows its messages, else the one this browser picked in Settings.
+   */
+  get userColor(): string {
+    return this.playerColor || Utils.userColor()
+  }
 
   /**
    * Whether this client controls a token: moves it with remote interaction set to own tokens,

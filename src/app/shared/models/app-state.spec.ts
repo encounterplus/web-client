@@ -156,6 +156,21 @@ describe('mayShowEntity', () => {
     })
 })
 
+describe('userColor', () => {
+
+    beforeEach(() => localStorage.setItem('userColor', '#12ab34'))
+
+    it("is the signed-in account's colour, as the GM set it", () => {
+        const state = new AppState()
+        state.playerColor = '#ff8800'
+        expect(state.userColor).toBe('#ff8800')
+    })
+
+    it("is the browser's own colour without one", () => {
+        expect(new AppState().userColor).toBe('#12ab34')
+    })
+})
+
 describe('changing measurements and area effects', () => {
 
     /** A signed-in player, p1, who plays `hero`, on a map holding one token of each kind. */

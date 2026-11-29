@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { AreaEffect } from 'src/app/shared/models/area-effect';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
-import { Utils } from 'src/app/shared/utils';
 import { areaEffectGeometry, cellLength } from '../models/area-effect-geometry';
 import { Grid } from '../models/grid';
 import { areaEffectDeleteButton, areaEffectPart, deleteButtonRadius, Part } from '../models/hit-testing';
@@ -52,7 +51,7 @@ export class AreaEffectTool extends ObjectTool<AreaEffect> {
     return {
       id: uuidv4(),
       shape,
-      color: Utils.userColor(),
+      color: this.host.state.userColor,
       zIndex: 0,
       opacity: 1,
       hidden: false,

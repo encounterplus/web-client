@@ -3,7 +3,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { Measurement } from 'src/app/shared/models/measurement';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
-import { Utils } from 'src/app/shared/utils';
 import { Grid } from '../models/grid';
 import { deleteButtonRadius, measurementDeleteButton, measurementPart, Part } from '../models/hit-testing';
 import { snappedPoint } from '../models/snapping';
@@ -45,7 +44,7 @@ export class MeasureTool extends ObjectTool<Measurement> {
     return {
       id: uuidv4(),
       type: ToolOptions.measurementType,
-      color: Utils.userColor(),
+      color: this.host.state.userColor,
       hidden: false,
       data: [x, y, x, y],
     }
