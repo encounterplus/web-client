@@ -4,9 +4,55 @@ $gameboard-margin: 100px;
     position: absolute;
     top: 8px;
     left: 8px;
+    // its menus open over the resources bar (1040); the floating windows (1045) still cover it
+    z-index: 1041;
 
     .btn-toolbar > .btn-group {
         margin-bottom: 5px;
+    }
+}
+
+/* the menu's bars need no caret beside them */
+.menu-toggle::after {
+    display: none;
+}
+
+/* a divider between the tools, as between Menu and Messages */
+.tool-group > label ~ label,
+.tool-group > .btn-group > .btn {
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* drawn in the button's text colour, as the Font Awesome glyphs beside them */
+.tool-icon {
+    width: 1.1em;
+    height: 1.1em;
+    vertical-align: -0.15em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+
+    .origin {
+        fill: currentColor;
+        stroke: none;
+    }
+}
+
+/* a tool whose second tap opens a menu: the small corner mark drawing apps use */
+.tool-with-menu {
+    position: relative;
+
+    &::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        border-style: solid;
+        border-width: 0 0 5px 5px;
+        border-color: transparent transparent currentColor transparent;
+        opacity: 0.6;
     }
 }
 

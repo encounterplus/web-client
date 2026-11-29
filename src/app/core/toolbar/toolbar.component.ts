@@ -1,4 +1,5 @@
 import { Component, OnInit, Input, ElementRef, Output, EventEmitter, ChangeDetectorRef, ChangeDetectionStrategy, DoCheck } from '@angular/core';
+import { NgbDropdown } from '@ng-bootstrap/ng-bootstrap';
 import { AppState, RunMode } from 'src/app/shared/models/app-state';
 import { ScreenInteraction } from 'src/app/shared/models/screen';
 import { MeasurementType } from 'src/app/shared/models/measurement';
@@ -106,6 +107,29 @@ export class ToolbarComponent implements OnInit, DoCheck {
 
   activeToolChanged(newTool: Tool) {
     this.tool.emit(newTool);
+  }
+
+  /** The measure tool's choice, for its button's title. */
+  get measurementTypeLabel(): string {
+    return this.measurementTypes.find(type => type.value == this.measurementType)?.label ?? ""
+  }
+
+  /** The area effect tool's shape, for its button's title. */
+  get areaEffectShapeLabel(): string {
+    return this.areaEffectShapes.find(shape => shape.value == this.areaEffectShape)?.label ?? ""
+  }
+
+  /**
+   * A tap on a tool with a menu, as in the app: it takes the tool up, or — on the tool already in
+   * use — opens or closes its menu.
+   */
+  pressTool(tool: Tool, menu: Pick<NgbDropdown, 'toggle' | 'close'>) {
+    if (this.activeTool == tool) {
+      menu.toggle();
+    } else {
+      menu.close();
+      this.selectTool(tool);
+    }
   }
 
   /** Makes a tool the active one, as picking its radio button does. */

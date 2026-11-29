@@ -1,5 +1,12 @@
 $gameboard-margin: 75px;
 
+// The compact layout: up to $compact-width the top centre is too narrow beside the toolbar for the
+// resources, which go under it, centred. The side bar keeps its corner: the toolbar fits beside it
+// down to the smallest phones.
+$compact-width: 900px;
+// just under the toolbar: 8px down, a button's height and its 5px margin
+$under-toolbar: 56px;
+
 #bottom-bar {
     position: fixed;
     bottom: 0;
@@ -17,11 +24,13 @@ $gameboard-margin: 75px;
     top: 8px;
     left: 50%;
     transform: translateX(-50%);
-    // above the map and side bars, below the floating windows (1045) so a sheet dragged over it covers it
+    // above the map and side bars, below the toolbar (1041) whose menus open over it, and below
+    // the floating windows (1045) so a sheet dragged over it covers it
     z-index: 1040;
 
-    @media (max-width: 420px) {
-        top: 56px;
+    // no room beside the toolbar: under it, still centred
+    @media (max-width: $compact-width) {
+        top: $under-toolbar;
     }
 }
 
@@ -48,9 +57,6 @@ $gameboard-margin: 75px;
     display: flex;
     // height: 100vh;
 
-    @media (max-width: 420px) {
-        top: 56px;
-    }
 }
 
 .gameboard {

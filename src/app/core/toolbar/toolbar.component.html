@@ -1,8 +1,9 @@
 <div class="btn-toolbar" role="toolbar">
   <div class="btn-group mr-2" role="group" aria-label="Button group with nested dropdown">
     <div class="btn-group" ngbDropdown role="group">
-      <button id="dropdownBasic1" type="button" class="btn btn-dark" ngbDropdownToggle>
-        Menu
+      <!-- an icon, as every other button: the three bars say menu without the caret -->
+      <button id="dropdownBasic1" type="button" class="btn btn-dark menu-toggle" ngbDropdownToggle title="Menu" aria-label="Menu">
+        <i class="fa fa-bars" aria-hidden="true"></i>
       </button>
       <div aria-labelledby="dropdownBasic1" ngbDropdownMenu>
         <button ngbDropdownItem (click)="showSettings()">Settings</button>
@@ -27,7 +28,7 @@
     </div>
   </div>
 
-  <div class="btn-group ms-2" role="group" name="activeTool" aria-label="Active Tool">
+  <div class="btn-group ms-2 tool-group" role="group" name="activeTool" aria-label="Active Tool">
     <input type="radio" value="move" class="btn-check" id="btnradio1" autocomplete="off" [(ngModel)]="activeTool" (ngModelChange)="activeToolChanged($event)">
     <label class="btn btn-dark" for="btnradio1"> <i class="fa fa-arrows"></i></label>
 
@@ -35,40 +36,88 @@
     <label class="btn btn-dark" for="btnradio2"> <i class="fa fa-magic"></i></label>
 
     @if (showsDrawingTools) {
-      <div class="btn-group" ngbDropdown role="group" placement="bottom-start">
-        <button type="button" id="measure-tool" class="btn btn-dark" [class.active]="activeTool == Tool.measure" (click)="selectTool(Tool.measure)" title="Measure" aria-label="Measure">
-          <i class="fa fa-arrows-h"></i>
+      <!-- as in the app: the first tap takes the tool up, a tap on the tool in use opens its menu -->
+      <div class="btn-group" ngbDropdown #measureMenu="ngbDropdown" role="group" placement="bottom-start">
+        <button type="button" id="measure-tool" class="btn btn-dark tool-with-menu" ngbDropdownAnchor [class.active]="activeTool == Tool.measure"
+          (click)="pressTool(Tool.measure, measureMenu)" [title]="'Measure (' + measurementTypeLabel + ') — tap again for options'" aria-label="Measure" aria-haspopup="menu">
+          <svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true">
+            <!-- a ruler, as the app's, slanted as the wand beside it -->
+            <g transform="rotate(-45 8 8)">
+              <rect x="1" y="5" width="14" height="6" rx="1" />
+              <path d="M4 5v2.5M7 5v1.5M10 5v2.5M13 5v1.5" />
+            </g>
+          </svg>
         </button>
-        <button type="button" class="btn btn-dark dropdown-toggle-split" ngbDropdownToggle aria-label="Measure options"></button>
         <div ngbDropdownMenu>
           @for (type of measurementTypes; track type.value) {
             <button ngbDropdownItem [class.active]="measurementType == type.value" (click)="chooseMeasurementType(type.value)">{{ type.label }}</button>
           }
+          <!-- one setting for both tools, in both menus; written out in each, so arrow keys reach it -->
+          <div class="dropdown-divider"></div>
+          <button ngbDropdownItem id="measure-snap" class="d-flex align-items-center gap-2" role="menuitemcheckbox" [attr.aria-checked]="snaps" (click)="toggleSnaps()"
+            [title]="snaps ? 'Hold Alt to place freely' : 'Hold Alt to snap'">
+            Snap to Grid
+            @if (snaps) {
+              <i class="fa fa-check ms-auto" aria-hidden="true"></i>
+            }
+          </button>
         </div>
       </div>
 
-      <div class="btn-group" ngbDropdown role="group" placement="bottom-start">
-        <button type="button" id="area-effect-tool" class="btn btn-dark" [class.active]="activeTool == Tool.areaEffect" (click)="selectTool(Tool.areaEffect)" title="Area Effect" aria-label="Area Effect">
-          <i class="fa fa-bullseye"></i>
+      <div class="btn-group" ngbDropdown #areaEffectMenu="ngbDropdown" role="group" placement="bottom-start">
+        <button type="button" id="area-effect-tool" class="btn btn-dark tool-with-menu" ngbDropdownAnchor [class.active]="activeTool == Tool.areaEffect"
+          (click)="pressTool(Tool.areaEffect, areaEffectMenu)" [title]="'Area Effect (' + areaEffectShapeLabel + ') — tap again for shapes'" aria-label="Area Effect" aria-haspopup="menu">
+          <ng-container *ngTemplateOutlet="shapeIcon; context: { $implicit: areaEffectShape }"></ng-container>
         </button>
-        <button type="button" class="btn btn-dark dropdown-toggle-split" ngbDropdownToggle aria-label="Area effect shapes"></button>
         <div ngbDropdownMenu>
           @for (shape of areaEffectShapes; track shape.value) {
-            <button ngbDropdownItem [class.active]="areaEffectShape == shape.value" (click)="chooseAreaEffectShape(shape.value)">{{ shape.label }}</button>
+            <button ngbDropdownItem class="d-flex align-items-center gap-2" [class.active]="areaEffectShape == shape.value" (click)="chooseAreaEffectShape(shape.value)">
+              <ng-container *ngTemplateOutlet="shapeIcon; context: { $implicit: shape.value }"></ng-container>
+              {{ shape.label }}
+            </button>
           }
+          <!-- one setting for both tools, in both menus; written out in each, so arrow keys reach it -->
+          <div class="dropdown-divider"></div>
+          <button ngbDropdownItem id="area-effect-snap" class="d-flex align-items-center gap-2" role="menuitemcheckbox" [attr.aria-checked]="snaps" (click)="toggleSnaps()"
+            [title]="snaps ? 'Hold Alt to place freely' : 'Hold Alt to snap'">
+            Snap to Grid
+            @if (snaps) {
+              <i class="fa fa-check ms-auto" aria-hidden="true"></i>
+            }
+          </button>
         </div>
       </div>
     }
   </div>
 
-  @if (showsDrawingTools) {
-    <div class="btn-group ms-2" role="group" aria-label="Snapping">
-      <button type="button" id="snap-toggle" class="btn btn-dark" [class.active]="snaps" [attr.aria-pressed]="snaps" (click)="toggleSnaps()"
-        [title]="snaps ? 'Snap to Grid: On (hold Alt to place freely)' : 'Snap to Grid: Off (hold Alt to snap)'" aria-label="Snap to Grid">
-        <i class="fa fa-magnet"></i>
-      </button>
-    </div>
-  }
+  <!-- an area effect's shape, as the button shows the one it places; the dot is its point of origin -->
+  <ng-template #shapeIcon let-shape>
+    <svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true" [attr.data-shape]="shape">
+      @switch (shape) {
+        @case ('cone') {
+          <!-- 53° wide, as the map draws it: an arc of radius 12 round the point of origin -->
+          <path d="M1.5 8L12.24 2.64A12 12 0 0 1 12.24 13.36Z" />
+          <circle class="origin" cx="1.5" cy="8" r="1.4" />
+        }
+        @case ('line') {
+          <rect x="1.5" y="6" width="13" height="4" rx="0.5" />
+          <circle class="origin" cx="1.5" cy="8" r="1.4" />
+        }
+        @case ('cube') {
+          <rect x="3" y="3" width="10" height="10" rx="0.5" />
+          <circle class="origin" cx="3" cy="8" r="1.4" />
+        }
+        @case ('square') {
+          <rect x="2.5" y="2.5" width="11" height="11" rx="0.5" />
+          <circle class="origin" cx="8" cy="8" r="1.4" />
+        }
+        @default {
+          <circle cx="8" cy="8" r="6" />
+          <circle class="origin" cx="8" cy="8" r="1.4" />
+        }
+      }
+    </svg>
+  </ng-template>
 
   @if (state.map?.video) {
     <div class="btn-group ms-2" role="group" aria-label="Video Controls">
