@@ -34,10 +34,13 @@ import { MeasurementView } from './views/measurement-view';
 import { PathsLayer } from './layers/paths-layer';
 import { View } from './views/view';
 import { AssetVideo } from 'src/app/shared/models/asset';
-import { MeasureTool, MeasureToolHost } from './tools/measure-tool';
+import { MeasureTool } from './tools/measure-tool';
+import { AreaEffectTool } from './tools/area-effect-tool';
+import { DrawingTool, MapToolHost } from './tools/map-tool';
+import { ToolOptions } from 'src/app/shared/models/tool-options';
 import type { Viewport } from 'pixi-viewport';
 
-export class MapContainer extends Layer implements MeasureToolHost {
+export class MapContainer extends Layer implements MapToolHost {
 
   mapLayer: Layer
   mapTexture!: PIXI.RenderTexture
@@ -79,6 +82,7 @@ export class MapContainer extends Layer implements MeasureToolHost {
   activePointer: Pointer | null = null
   activeTool: Tool | null = null
   measureTool: MeasureTool
+  areaEffectTool: AreaEffectTool
 
   /** Shows an error to the user; set by the map component, which has the toasts. */
   onError?: (message: string) => void
@@ -132,6 +136,7 @@ export class MapContainer extends Layer implements MeasureToolHost {
     this.toolLayer = new Layer()
     this.addChild(this.toolLayer)
     this.measureTool = new MeasureTool(this)
+    this.areaEffectTool = new AreaEffectTool(this)
 
     this.addChild(this.overlaySprite)
 
@@ -148,9 +153,9 @@ export class MapContainer extends Layer implements MeasureToolHost {
   setActiveTool(tool: Tool) {
     console.debug(`changing active tool ${tool}`)
 
-    if (tool != Tool.measure) {
+    if (tool != this.activeTool) {
       this.endToolGesture()
-      this.measureTool.cancel()
+      this.drawingTool?.cancel()
     }
     this.activeTool = tool
     // every tool but moving takes presses on the map itself, never on what is on it
@@ -158,7 +163,24 @@ export class MapContainer extends Layer implements MeasureToolHost {
     this.interactiveChildren = this.activeTool == Tool.move
   }
 
-  // MARK: MeasureToolHost
+  /** The tool that places things by dragging, when one is active. */
+  get drawingTool(): DrawingTool | null {
+    switch (this.activeTool) {
+      case Tool.measure:
+        return this.measureTool
+      case Tool.areaEffect:
+        return this.areaEffectTool
+      default:
+        return null
+    }
+  }
+
+  /** Whether a drawing tool snaps for this pointer event: the toolbar's switch, flipped while Alt is held. */
+  private snaps(event: { altKey?: boolean }): boolean {
+    return ToolOptions.snaps != (event.altKey ?? false)
+  }
+
+  // MARK: MapToolHost
 
   change(name: WSEventName, data: any): Promise<any> {
     return this.dataService.change(name, data)
@@ -167,6 +189,11 @@ export class MapContainer extends Layer implements MeasureToolHost {
   async redrawMeasurements() {
     this.measurementsLayer.update()
     await this.measurementsLayer.draw()
+  }
+
+  async redrawAreaEffects() {
+    this.areaEffectsLayer.update()
+    await this.areaEffectsLayer.draw()
   }
 
   showError(message: string) {
@@ -200,8 +227,9 @@ export class MapContainer extends Layer implements MeasureToolHost {
 
     console.debug("updating map")
     if (this.map?.id != this.state.map?.id) {
-      // a measurement drawn on the map before belongs to no map now
+      // a draft drawn on the map before belongs to no map now
       this.measureTool.cancel()
+      this.areaEffectTool.cancel()
     }
     this.map = this.state.map
 
@@ -555,11 +583,12 @@ export class MapContainer extends Layer implements MeasureToolHost {
   }
 
   onPointerUp(event: any) {
-    if (this.activeTool == Tool.measure) {
-      // the gesture ends whether or not a measurement was being drawn: the map pans again
+    const tool = this.drawingTool
+    if (tool) {
+      // the gesture ends whether or not a draft was being drawn: the map pans again
       event.stopPropagation();
       this.endToolGesture()
-      this.measureTool.end(event.getLocalPosition(this))
+      tool.end(event.getLocalPosition(this), this.snaps(event))
       return
     }
 
@@ -583,10 +612,11 @@ export class MapContainer extends Layer implements MeasureToolHost {
   }
 
   onPointerDown(event: any) {
-    if (this.activeTool == Tool.measure) {
+    const tool = this.drawingTool
+    if (tool) {
       event.stopPropagation();
       this.beginToolGesture()
-      this.measureTool.begin(event.getLocalPosition(this))
+      tool.begin(event.getLocalPosition(this), this.snaps(event))
       return
     }
 
@@ -621,9 +651,10 @@ export class MapContainer extends Layer implements MeasureToolHost {
   }
 
   onPointerMove(event: any) {
-    if (this.measureTool.isDrawing) {
+    const tool = this.drawingTool
+    if (tool?.isDrawing) {
       event.stopPropagation();
-      this.measureTool.move(event.getLocalPosition(this))
+      tool.move(event.getLocalPosition(this), this.snaps(event))
       return
     }
 

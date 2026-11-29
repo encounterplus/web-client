@@ -1,6 +1,9 @@
 import { MeasurementType } from './measurement'
+import { AreaEffectShape } from './area-effect'
 
 const MEASUREMENT_TYPE_KEY = 'encounterplus.measurementType'
+const AREA_EFFECT_SHAPE_KEY = 'encounterplus.areaEffectShape'
+const SNAPS_KEY = 'encounterplus.snapToGrid'
 
 /** What the drawing tools were last set to, kept per browser so the choice survives a reload. */
 export class ToolOptions {
@@ -12,6 +15,27 @@ export class ToolOptions {
 
     static set measurementType(value: MeasurementType) {
         write(MEASUREMENT_TYPE_KEY, value)
+    }
+
+    /** The shape the area effect tool places: a sphere unless the user picked another. */
+    static get areaEffectShape(): AreaEffectShape {
+        return Object.values(AreaEffectShape).find(shape => shape === read(AREA_EFFECT_SHAPE_KEY)) ?? AreaEffectShape.sphere
+    }
+
+    static set areaEffectShape(value: AreaEffectShape) {
+        write(AREA_EFFECT_SHAPE_KEY, value)
+    }
+
+    /**
+     * Whether measurements and area effects snap to the grid, as the app's snap switch: on unless
+     * the user turned it off. Alt flips it for one drag.
+     */
+    static get snaps(): boolean {
+        return read(SNAPS_KEY) != 'false'
+    }
+
+    static set snaps(value: boolean) {
+        write(SNAPS_KEY, value ? 'true' : 'false')
     }
 }
 

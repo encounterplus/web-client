@@ -7,6 +7,7 @@ import { AppState, RunMode } from 'src/app/shared/models/app-state';
 import { ScreenInteraction } from 'src/app/shared/models/screen';
 import { MeasurementType } from 'src/app/shared/models/measurement';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
+import { AreaEffectShape } from 'src/app/shared/models/area-effect';
 
 import { ToolbarComponent, Tool } from './toolbar.component';
 
@@ -50,6 +51,8 @@ describe('ToolbarComponent', () => {
 
     beforeEach(() => {
       localStorage.removeItem('encounterplus.measurementType');
+      localStorage.removeItem('encounterplus.areaEffectShape');
+      localStorage.removeItem('encounterplus.snapToGrid');
       component.state.device = null;
     });
 
@@ -102,6 +105,45 @@ describe('ToolbarComponent', () => {
       // choosing again while it is the tool emits nothing new
       component.chooseMeasurementType(MeasurementType.grid);
       expect(emitted).toEqual([Tool.measure]);
+    });
+
+    it('takes up the area effect tool in the shape chosen', () => {
+      component.state.screen.interaction = ScreenInteraction.token;
+      render();
+      expect(fixture.nativeElement.querySelector('#area-effect-tool')).not.toBeNull();
+      expect(component.areaEffectShapes.map(shape => shape.value)).not.toContain(AreaEffectShape.cylinder);
+
+      expect(component.areaEffectShape).toBe(AreaEffectShape.sphere);
+      component.chooseAreaEffectShape(AreaEffectShape.cone);
+      expect(component.activeTool).toBe(Tool.areaEffect);
+      expect(ToolOptions.areaEffectShape).toBe(AreaEffectShape.cone);
+    });
+
+    it('turn snapping on and off for both tools, shown with them', () => {
+      component.state.screen.interaction = ScreenInteraction.none;
+      render();
+      expect(fixture.nativeElement.querySelector('#snap-toggle')).toBeNull();
+
+      component.state.screen.interaction = ScreenInteraction.token;
+      render();
+      const button: HTMLElement = fixture.nativeElement.querySelector('#snap-toggle');
+      expect(component.snaps).toBeTrue();
+      expect(button.classList).toContain('active');
+
+      button.click();
+      render();
+      expect(ToolOptions.snaps).toBeFalse();
+      expect(button.classList).not.toContain('active');
+      // the active tool stays as it was
+      expect(component.activeTool).toBe(Tool.move);
+    });
+
+    it('fall back to moving from the area effect tool too', () => {
+      component.state.screen.interaction = ScreenInteraction.all;
+      component.selectTool(Tool.areaEffect);
+      component.state.screen.interaction = ScreenInteraction.none;
+      render();
+      expect(component.activeTool).toBe(Tool.move);
     });
 
     it('fall back to moving when the map stops being interactive', () => {

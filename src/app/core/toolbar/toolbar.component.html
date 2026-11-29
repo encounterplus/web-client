@@ -46,8 +46,29 @@
           }
         </div>
       </div>
+
+      <div class="btn-group" ngbDropdown role="group" placement="bottom-start">
+        <button type="button" id="area-effect-tool" class="btn btn-dark" [class.active]="activeTool == Tool.areaEffect" (click)="selectTool(Tool.areaEffect)" title="Area Effect" aria-label="Area Effect">
+          <i class="fa fa-bullseye"></i>
+        </button>
+        <button type="button" class="btn btn-dark dropdown-toggle-split" ngbDropdownToggle aria-label="Area effect shapes"></button>
+        <div ngbDropdownMenu>
+          @for (shape of areaEffectShapes; track shape.value) {
+            <button ngbDropdownItem [class.active]="areaEffectShape == shape.value" (click)="chooseAreaEffectShape(shape.value)">{{ shape.label }}</button>
+          }
+        </div>
+      </div>
     }
   </div>
+
+  @if (showsDrawingTools) {
+    <div class="btn-group ms-2" role="group" aria-label="Snapping">
+      <button type="button" id="snap-toggle" class="btn btn-dark" [class.active]="snaps" [attr.aria-pressed]="snaps" (click)="toggleSnaps()"
+        [title]="snaps ? 'Snap to Grid: On (hold Alt to place freely)' : 'Snap to Grid: Off (hold Alt to snap)'" aria-label="Snap to Grid">
+        <i class="fa fa-magnet"></i>
+      </button>
+    </div>
+  }
 
   @if (state.map?.video) {
     <div class="btn-group ms-2" role="group" aria-label="Video Controls">

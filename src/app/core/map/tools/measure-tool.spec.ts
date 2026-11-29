@@ -4,7 +4,8 @@ import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
 import { RequestError } from 'src/app/shared/services/data.service';
 import { SquareGrid } from '../models/square-grid';
-import { MeasureTool, MeasureToolHost } from './measure-tool';
+import { MeasureTool } from './measure-tool';
+import { MapToolHost } from './map-tool';
 
 /** A host whose answers the test decides: `answer` settles the pending change. */
 function hostStub() {
@@ -20,11 +21,12 @@ function hostStub() {
       return new Promise((resolve, reject) => { settle = { resolve, reject } })
     },
     async redrawMeasurements() { host.redraws += 1 },
+    async redrawAreaEffects() { },
     showError(message: string) { host.errors.push(message) },
     answer(value: any) { settle?.resolve(value) },
     refuse(error: Error) { settle?.reject(error) },
   }
-  return host satisfies MeasureToolHost
+  return host satisfies MapToolHost
 }
 
 describe('MeasureTool', () => {
@@ -40,11 +42,11 @@ describe('MeasureTool', () => {
 
   it('draws a draft while dragging, then sends only what a player may send', async () => {
     ToolOptions.measurementType = MeasurementType.precise
-    tool.begin({ x: 10.4, y: 20.6 })
+    tool.begin({ x: 10.4, y: 20.6 }, false)
     expect(host.toolLayer.children.length).toBe(1)
-    tool.move({ x: 200, y: 20 })
+    tool.move({ x: 200, y: 20 }, false)
 
-    const ended = tool.end({ x: 300, y: 21 })
+    const ended = tool.end({ x: 300, y: 21 }, false)
     expect(host.sent.length).toBe(1)
     expect(host.sent[0].name).toBe(WSEventName.createMeasurement)
     const data = host.sent[0].data
@@ -62,22 +64,37 @@ describe('MeasureTool', () => {
     expect(host.errors).toEqual([])
   })
 
+  it('snaps both ends to the grid when snapping', async () => {
+    tool.begin({ x: 48, y: 4 }, true)
+    const ended = tool.end({ x: 170, y: 30 }, true)
+    expect(host.sent[0].data.data).toEqual([50, 0, 175, 25])
+    host.answer({})
+    await ended
+  })
+
+  it('drops a drag whose ends snapped onto the same point', async () => {
+    tool.begin({ x: 40, y: 0 }, true)
+    await tool.end({ x: 60, y: 0 }, true)
+    expect(host.sent).toEqual([])
+    expect(host.toolLayer.children.length).toBe(0)
+  })
+
   it('counts on the grid unless the user chose precise', () => {
-    tool.begin({ x: 0, y: 0 })
-    tool.end({ x: 200, y: 0 })
+    tool.begin({ x: 0, y: 0 }, false)
+    tool.end({ x: 200, y: 0 }, false)
     expect(host.sent[0].data.type).toBe(MeasurementType.grid)
   })
 
   it('drops a tap without asking the app', async () => {
-    tool.begin({ x: 100, y: 100 })
-    await tool.end({ x: 105, y: 100 })
+    tool.begin({ x: 100, y: 100 }, false)
+    await tool.end({ x: 105, y: 100 }, false)
     expect(host.sent).toEqual([])
     expect(host.toolLayer.children.length).toBe(0)
   })
 
   it("shows the app's refusal and drops the draft", async () => {
-    tool.begin({ x: 0, y: 0 })
-    const ended = tool.end({ x: 200, y: 0 })
+    tool.begin({ x: 0, y: 0 }, false)
+    const ended = tool.end({ x: 200, y: 0 }, false)
     host.refuse(new RequestError('The map is not interactive.', 'notAllowed'))
     await ended
     expect(host.errors.length).toBe(1)
@@ -87,9 +104,9 @@ describe('MeasureTool', () => {
   })
 
   it('starts nothing new while the last measurement waits for its answer', async () => {
-    tool.begin({ x: 0, y: 0 })
-    const ended = tool.end({ x: 200, y: 0 })
-    tool.begin({ x: 50, y: 50 })
+    tool.begin({ x: 0, y: 0 }, false)
+    const ended = tool.end({ x: 200, y: 0 }, false)
+    tool.begin({ x: 50, y: 50 }, false)
     tool.cancel()
     expect(host.toolLayer.children.length).toBe(1)
     expect(tool.isDrawing).toBeFalse()
@@ -100,8 +117,8 @@ describe('MeasureTool', () => {
   })
 
   it('cancels a draft being drawn', () => {
-    tool.begin({ x: 0, y: 0 })
-    tool.move({ x: 100, y: 0 })
+    tool.begin({ x: 0, y: 0 }, false)
+    tool.move({ x: 100, y: 0 }, false)
     tool.cancel()
     expect(host.toolLayer.children.length).toBe(0)
     expect(tool.isDrawing).toBeFalse()

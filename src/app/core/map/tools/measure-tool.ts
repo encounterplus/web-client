@@ -5,35 +5,26 @@ import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
 import { Utils } from 'src/app/shared/utils';
 import { Grid } from '../models/grid';
+import { DrawingTool, MapToolHost } from './map-tool';
+import { snappedPoint } from '../models/snapping';
 import { MeasurementView } from '../views/measurement-view';
 
-/** What the measure tool needs from the map it draws on. */
-export interface MeasureToolHost {
-  /** Where the measurement being drawn is shown, above the placed ones. */
-  readonly toolLayer: PIXI.Container
-  readonly grid: Grid
-  /** Sends a request, answering the changed object, or throwing a `RequestError` (`DataService.change`). */
-  change(name: WSEventName, data: any): Promise<any>
-  /** Draws the placed measurements again, once a new one is in the map's state. */
-  redrawMeasurements(): Promise<void>
-  /** Tells the user a measurement wasn't placed, and why. */
-  showError(message: string): void
-}
-
 /**
- * Draws one measurement by dragging — press at the start, release at the end — and asks the app
- * to place it. The draft stays on the map until the app answers: then the placed one is drawn and
+ * Draws one measurement by dragging — press at the start, release at the end, both snapped to the
+ * grid unless snapping is off — and asks the app to place it. The draft stays on the map until the app answers: then the placed one is drawn and
  * the draft dropped, or a refusal is shown and the draft dropped. One segment; waypoints may come
  * later.
  */
-export class MeasureTool {
+export class MeasureTool implements DrawingTool {
 
   /** The measurement being drawn or sent; `undefined` between gestures. */
   private draft?: MeasurementView
   /** Whether the draft has been sent and waits for the app's answer. */
   private sending = false
+  /** Where the press was; the start may have snapped away from it. */
+  private pressed?: PIXI.Point
 
-  constructor(private host: MeasureToolHost) { }
+  constructor(private host: MapToolHost) { }
 
   /** Whether a measurement is being drawn, so pointer moves and releases belong to the tool. */
   get isDrawing(): boolean {
@@ -41,13 +32,13 @@ export class MeasureTool {
   }
 
   /** Starts a measurement at a point on the map; ignored while the last one waits for its answer. */
-  begin(point: PIXI.PointData) {
+  begin(point: PIXI.PointData, snaps: boolean) {
     if (this.sending) {
       return
     }
     this.cancel()
-    const x = Math.round(point.x)
-    const y = Math.round(point.y)
+    this.pressed = new PIXI.Point(point.x, point.y)
+    const { x, y } = snappedPoint(this.host.grid, point, snaps)
     const measurement: Measurement = {
       id: uuidv4(),
       type: ToolOptions.measurementType,
@@ -61,28 +52,30 @@ export class MeasureTool {
   }
 
   /** Moves the end of the measurement being drawn. */
-  move(point: PIXI.PointData) {
+  move(point: PIXI.PointData, snaps: boolean) {
     if (!this.isDrawing || !this.draft) {
       return
     }
+    const end = snappedPoint(this.host.grid, point, snaps)
     const data = this.draft.measurement.data
-    data[2] = Math.round(point.x)
-    data[3] = Math.round(point.y)
+    data[2] = end.x
+    data[3] = end.y
     this.draft.draw()
   }
 
   /**
-   * Ends the measurement at a point and sends it. A drag too short to mean anything — a tap — is
-   * dropped without asking.
+   * Ends the measurement at a point and sends it. A drag too short to mean anything — a tap, or
+   * one whose ends snapped onto the same point — is dropped without asking.
    */
-  async end(point: PIXI.PointData) {
+  async end(point: PIXI.PointData, snaps: boolean) {
     if (!this.isDrawing || !this.draft) {
       return
     }
-    this.move(point)
+    this.move(point, snaps)
     const draft = this.draft
     const [ax, ay, bx, by] = draft.measurement.data
-    if (Math.hypot(bx - ax, by - ay) < MeasureTool.minimumLength(this.host.grid)) {
+    const dragged = this.pressed ? Math.hypot(point.x - this.pressed.x, point.y - this.pressed.y) : 0
+    if (dragged < MeasureTool.minimumLength(this.host.grid) || (ax == bx && ay == by)) {
       this.cancel()
       return
     }

@@ -3,6 +3,8 @@ import { AppState, RunMode } from 'src/app/shared/models/app-state';
 import { ScreenInteraction } from 'src/app/shared/models/screen';
 import { MeasurementType } from 'src/app/shared/models/measurement';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
+import { AreaEffectShape } from 'src/app/shared/models/area-effect';
+import { placeableShapes } from '../map/models/area-effect-geometry';
 import { NgbModal } from '@ng-bootstrap/ng-bootstrap';
 import { DataService } from 'src/app/shared/services/data.service';
 
@@ -11,7 +13,12 @@ export enum Tool {
   pointer = "pointer",
   /** Draws a measurement, counted as `ToolOptions.measurementType`. */
   measure = "measure",
+  /** Places an area effect, shaped as `ToolOptions.areaEffectShape`. */
+  areaEffect = "areaEffect",
 }
+
+/** The tools that place things on the map, offered only while the map is interactive. */
+const drawingTools = [Tool.measure, Tool.areaEffect]
 
 export enum Panel {
   none = "none",
@@ -54,6 +61,9 @@ export class ToolbarComponent implements OnInit, DoCheck {
     { value: MeasurementType.precise, label: "Precise" },
   ]
 
+  /** The area effect tool's shapes, in its menu. */
+  readonly areaEffectShapes = placeableShapes.map(shape => ({ value: shape, label: shape.charAt(0).toUpperCase() + shape.slice(1) }))
+
   /**
    * Whether the tools that place things on the map are offered: only while the map is
    * interactive for this client — the app refuses anything else — and never on a display (TV, a
@@ -68,6 +78,21 @@ export class ToolbarComponent implements OnInit, DoCheck {
   /** How the measure tool counts, as last chosen. */
   get measurementType(): MeasurementType {
     return ToolOptions.measurementType
+  }
+
+  /** Whether measurements and area effects snap to the grid. */
+  get snaps(): boolean {
+    return ToolOptions.snaps
+  }
+
+  /** Turns snapping to the grid on or off, for both drawing tools. */
+  toggleSnaps() {
+    ToolOptions.snaps = !ToolOptions.snaps;
+  }
+
+  /** The shape the area effect tool places, as last chosen. */
+  get areaEffectShape(): AreaEffectShape {
+    return ToolOptions.areaEffectShape
   }
 
   constructor(private element: ElementRef, private modalService: NgbModal, private dataService: DataService) { }
@@ -98,9 +123,15 @@ export class ToolbarComponent implements OnInit, DoCheck {
     this.selectTool(Tool.measure);
   }
 
+  /** Picks the shape the area effect tool places, and takes the tool up. */
+  chooseAreaEffectShape(shape: AreaEffectShape) {
+    ToolOptions.areaEffectShape = shape;
+    this.selectTool(Tool.areaEffect);
+  }
+
   /** A drawing tool falls back to moving when the map stops being interactive for this client. */
   ngDoCheck() {
-    if (this.activeTool == Tool.measure && this.state && !this.showsDrawingTools) {
+    if (drawingTools.includes(this.activeTool) && this.state && !this.showsDrawingTools) {
       this.selectTool(Tool.move);
     }
   }

@@ -232,7 +232,12 @@ export class AreaEffectView extends View {
     }
 
     clear() {
-        this.removeChildren();
+        // the outlines are made anew on every draw, which a draft does on every pointer move
+        for (const child of this.removeChildren()) {
+            if (child !== this.artwork) {
+                child.destroy();
+            }
+        }
 
         // stops its animations, and gives a video's shared decoder back
         this.artwork?.destroy();
