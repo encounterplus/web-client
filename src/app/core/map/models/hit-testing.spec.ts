@@ -1,6 +1,7 @@
 import { AreaEffectShape } from 'src/app/shared/models/area-effect';
 import { minimalAreaEffect, minimalMeasurement } from 'src/app/shared/models/testing/fixtures';
-import { areaEffectDeleteButton, areaEffectEnd, areaEffectPart, deleteButtonRadius, hitTolerance, insideAreaEffect, measurementDeleteButton, measurementPart, segmentDistance } from './hit-testing';
+import { areaEffectDeleteButton, areaEffectEnd, areaEffectOutline, areaEffectPart, deleteButtonRadius, hitTolerance, insideAreaEffect, measurementDeleteButton, measurementPart, segmentDistance } from './hit-testing';
+import { segmentIntersectsBox } from './label-placement';
 
 describe('hit testing', () => {
 
@@ -71,17 +72,41 @@ describe('hit testing', () => {
         expect(hitTolerance(2)).toBe(hitTolerance(1) / 2)
         expect(deleteButtonRadius(0.5)).toBe(deleteButtonRadius(1) * 2)
         const measurement = minimalMeasurement({ data: [100, 100, 300, 100] })
-        expect(100 - measurementDeleteButton(measurement, 0.5).x).toBeCloseTo((100 - measurementDeleteButton(measurement, 1).x) * 2, 6)
+        expect(measurementDeleteButton(measurement, 0.5).y - 100).toBeCloseTo((measurementDeleteButton(measurement, 1).y - 100) * 2, 6)
     })
 
-    it('puts delete buttons clear of the object', () => {
+    it('puts a measurement’s delete button beside its end, across the last segment, away from the start', () => {
         const measurement = minimalMeasurement({ data: [100, 100, 300, 100] })
         const button = measurementDeleteButton(measurement, 1)
-        expect(button.y).toBe(100)
-        expect(button.x).toBeLessThan(100)
+        expect(button.x).toBeCloseTo(300, 6)
+        expect(button.y).toBeGreaterThan(100)
         expect(measurementPart(measurement, button, 10)).toBeNull()
+    })
 
-        const sphere = minimalAreaEffect({ shape: AreaEffectShape.sphere, x: 100, y: 100, radius: 100, length: 100, angle: 0 })
-        expect(insideAreaEffect(sphere, areaEffectDeleteButton(sphere, 1))).toBeFalse()
+    it('turns a measurement’s delete button away from a segment it would cover', () => {
+        // the line comes back under its end, where the button would go
+        const measurement = minimalMeasurement({ data: [300, 130, 100, 130, 100, 100, 300, 100] })
+        const button = measurementDeleteButton(measurement, 1)
+        expect(measurementPart(measurement, button, 14)).toBeNull()
+        // off the spot straight across the end, which the returning line covers
+        expect(Math.hypot(button.x - 300, button.y - 130)).toBeGreaterThan(1)
+    })
+
+    describe('an area effect’s delete button', () => {
+        const shapes = [AreaEffectShape.sphere, AreaEffectShape.cone, AreaEffectShape.line, AreaEffectShape.cube, AreaEffectShape.square]
+
+        for (const shape of shapes) {
+            it(`sits beside the far end of a ${shape}, clear of its shape`, () => {
+                const effect = minimalAreaEffect({ shape, x: 100, y: 100, radius: 120, length: 120, width: 50, angle: 0.3 })
+                const button = areaEffectDeleteButton(effect, 1)
+                const radius = deleteButtonRadius(1)
+                const box = { minX: button.x - radius, minY: button.y - radius, maxX: button.x + radius, maxY: button.y + radius }
+                expect(insideAreaEffect(effect, button)).toBeFalse()
+                expect(areaEffectOutline(effect).some(([a, b]) => segmentIntersectsBox(a, b, box))).toBeFalse()
+                // nearer the far end than the point of origin, where the token usually is
+                const end = areaEffectEnd(effect)
+                expect(Math.hypot(button.x - end.x, button.y - end.y)).toBeLessThan(Math.hypot(button.x - effect.x, button.y - effect.y))
+            })
+        }
     })
 })

@@ -2,6 +2,7 @@ import * as PIXI from 'pixi.js';
 import { AreaEffect, AreaEffectShape } from 'src/app/shared/models/area-effect';
 import { Measurement } from 'src/app/shared/models/measurement';
 import { OverlayMetrics } from './overlay-metrics';
+import { Box, placeLabel, Segment } from './label-placement';
 
 /**
  * What a press lands on: an object's start (a measurement's first point, an area effect's point of
@@ -106,33 +107,98 @@ export function deleteButtonRadius(zoom: number): number {
     return OverlayMetrics.deleteButtonRadius / zoom
 }
 
-/** From an object to its delete button's centre, in map pixels at `zoom`. */
-function deleteButtonDistance(zoom: number): number {
-    return (OverlayMetrics.deleteButtonGap + OverlayMetrics.deleteButtonRadius) / zoom
-}
+/** Where a delete button goes, as a label is placed: its centre and its box. */
+export type Placement = { center: PIXI.Point, box: Box }
 
 /**
- * Where a selected measurement's delete button goes: past its start, away from the rest of it —
- * the distance label is past the end.
+ * Where a selected measurement's delete button goes: beside its last point — the end the player
+ * dragged to, usually open map, where the start is usually on a token — across the last segment,
+ * so the distance label past the end keeps its place; turned round to where it covers no segment.
  */
-export function measurementDeleteButton(measurement: Measurement, zoom: number): PIXI.Point {
+export function measurementDeleteButtonPlacement(measurement: Measurement, zoom: number): Placement {
     const data = measurement.data
-    const [ax, ay, bx, by] = data.length >= 4 ? data : [data[0] ?? 0, data[1] ?? 0, (data[0] ?? 0) + 1, data[1] ?? 0]
-    return behind(ax, ay, Math.atan2(by - ay, bx - ax), deleteButtonDistance(zoom))
+    const n = data.length
+    const end = n >= 2 ? { x: data[n - 2], y: data[n - 1] } : { x: 0, y: 0 }
+    const before = n >= 4 ? { x: data[n - 4], y: data[n - 3] } : { x: end.x - 1, y: end.y }
+    const length = Math.hypot(end.x - before.x, end.y - before.y)
+    const ux = length > 0 ? (end.x - before.x) / length : 1
+    const uy = length > 0 ? (end.y - before.y) / length : 0
+    const segments: Segment[] = []
+    for (let i = 0; i + 3 < n; i += 2) {
+        segments.push([{ x: data[i], y: data[i + 1] }, { x: data[i + 2], y: data[i + 3] }])
+    }
+    return placeDeleteButton(end, { x: -uy, y: ux }, zoom, segments)
+}
+
+/** Where a selected measurement's delete button's centre is. */
+export function measurementDeleteButton(measurement: Measurement, zoom: number): PIXI.Point {
+    return measurementDeleteButtonPlacement(measurement, zoom).center
 }
 
 /**
- * Where a selected area effect's delete button goes: behind its point of origin, clear of the
- * shape — a sphere and a square reach behind it, the shapes running forward from it don't.
+ * Where a selected area effect's delete button goes: beside its far end — where the player
+ * dragged to, where its point of origin is usually on a token — across its direction, so the size
+ * label past the end keeps its place; turned round to where it is clear of the shape, neither on
+ * its outline nor inside it.
  */
-export function areaEffectDeleteButton(effect: AreaEffect, zoom: number): PIXI.Point {
-    const reach = effect.shape == AreaEffectShape.sphere || effect.shape == AreaEffectShape.cylinder ? effect.radius
-        : effect.shape == AreaEffectShape.square ? effect.length
-        : 0
-    return behind(effect.x, effect.y, effect.angle, reach + deleteButtonDistance(zoom))
+export function areaEffectDeleteButtonPlacement(effect: AreaEffect, zoom: number): Placement {
+    const end = areaEffectEnd(effect)
+    const across = { x: -Math.sin(effect.angle), y: Math.cos(effect.angle) }
+    return placeDeleteButton(end, across, zoom, areaEffectOutline(effect), box => boxTouchesAreaEffect(effect, box))
 }
 
-/** The point `distance` behind (x, y), looking along `angle`. */
-function behind(x: number, y: number, angle: number, distance: number): PIXI.Point {
-    return new PIXI.Point(x - Math.cos(angle) * distance, y - Math.sin(angle) * distance)
+/** Where a selected area effect's delete button's centre is. */
+export function areaEffectDeleteButton(effect: AreaEffect, zoom: number): PIXI.Point {
+    return areaEffectDeleteButtonPlacement(effect, zoom).center
+}
+
+function placeDeleteButton(point: PIXI.PointData, preferred: PIXI.PointData, zoom: number, segments: Segment[], blocked?: (box: Box) => boolean): Placement {
+    const radius = deleteButtonRadius(zoom)
+    return placeLabel(point, preferred, radius, radius, OverlayMetrics.deleteButtonGap / zoom, 2 / zoom, segments, [], blocked)
+}
+
+/** Whether a box lies inside an area effect, by its centre and corners. */
+function boxTouchesAreaEffect(effect: AreaEffect, box: Box): boolean {
+    const points = [
+        { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 },
+        { x: box.minX, y: box.minY }, { x: box.maxX, y: box.minY },
+        { x: box.minX, y: box.maxY }, { x: box.maxX, y: box.maxY },
+    ]
+    return points.some(point => insideAreaEffect(effect, point))
+}
+
+/**
+ * An area effect's outline as segments, as `AreaEffectView` draws it: a sphere as a polygon of 24
+ * sides, a cone as its two edges and its arc in 8 steps, the others as their rectangles.
+ */
+export function areaEffectOutline(effect: AreaEffect): Segment[] {
+    const cos = Math.cos(effect.angle)
+    const sin = Math.sin(effect.angle)
+    // a point in the effect's own frame, running along +x from its point of origin
+    const at = (x: number, y: number) => ({ x: effect.x + x * cos - y * sin, y: effect.y + x * sin + y * cos })
+    let points: PIXI.PointData[]
+    switch (effect.shape) {
+        case AreaEffectShape.sphere:
+        case AreaEffectShape.cylinder:
+            points = Array.from({ length: 24 }, (_, i) => at(effect.radius * Math.cos(i * Math.PI / 12), effect.radius * Math.sin(i * Math.PI / 12)))
+            break
+        case AreaEffectShape.cone:
+            points = [at(0, 0), ...Array.from({ length: 9 }, (_, i) => {
+                const turn = -coneHalfAngle + i * coneHalfAngle / 4
+                return at(effect.length * Math.cos(turn), effect.length * Math.sin(turn))
+            })]
+            break
+        case AreaEffectShape.line:
+            points = [at(0, -effect.width / 2), at(effect.length, -effect.width / 2), at(effect.length, effect.width / 2), at(0, effect.width / 2)]
+            break
+        case AreaEffectShape.cube:
+            points = [at(0, -effect.length / 2), at(effect.length, -effect.length / 2), at(effect.length, effect.length / 2), at(0, effect.length / 2)]
+            break
+        case AreaEffectShape.square:
+            points = [at(-effect.length, -effect.length), at(effect.length, -effect.length), at(effect.length, effect.length), at(-effect.length, effect.length)]
+            break
+        default:
+            return []
+    }
+    return points.map((point, i) => [point, points[(i + 1) % points.length]] as Segment)
 }

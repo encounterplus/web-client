@@ -16,6 +16,6 @@ export const OverlayMetrics = {
     labelPadding: 4,
     /** The delete button's disc. */
     deleteButtonRadius: 14,
-    /** From an object to the near side of its delete button. */
-    deleteButtonGap: 24,
+    /** From the end it sits beside to the near side of the delete button. */
+    deleteButtonGap: 16,
 }

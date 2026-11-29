@@ -4,8 +4,10 @@ import { Grid } from '../models/grid';
 import { AreaEffect, AreaEffectShape } from 'src/app/shared/models/area-effect';
 import { Asset } from 'src/app/shared/models/asset';
 import { ArtworkFrame, AssetArtwork } from './asset-artwork';
-import { areaEffectDeleteButton } from '../models/hit-testing';
-import { labelPosition, makeDeleteButton, makeHandle, makeLabel, placeOverlay } from './overlay';
+import { areaEffectDeleteButtonPlacement, areaEffectOutline, insideAreaEffect } from '../models/hit-testing';
+import { makeDeleteButton, makeHandle, makeLabel, placeOverlay } from './overlay';
+import { placeLabel } from '../models/label-placement';
+import { OverlayMetrics } from '../models/overlay-metrics';
 import { areaEffectLabel } from '../models/area-effect-geometry';
 
 export function toRadians(degrees: number) {
@@ -205,21 +207,39 @@ export class AreaEffectView extends View {
         if (!handles || handles.destroyed) {
             return;
         }
+        const zoom = this.zoom;
+        const effect = this.areaEffect;
         const [start, end, deleteButton] = handles.children;
-        placeOverlay(start, this.start, this.zoom);
-        placeOverlay(end, this.end, this.zoom);
-        placeOverlay(deleteButton, areaEffectDeleteButton(this.areaEffect, this.zoom), this.zoom);
+        placeOverlay(start, this.start, zoom);
+        placeOverlay(end, this.end, zoom);
+        const button = areaEffectDeleteButtonPlacement(effect, zoom);
+        placeOverlay(deleteButton, button.center, zoom);
 
         const label = this.sizeLabel;
         if (label) {
-            const effect = this.areaEffect;
             label.text = effect.length > 0 ? areaEffectLabel(this.grid, effect.shape, effect) : "";
-            label.scale.set(1 / this.zoom);
-            const dx = Math.cos(effect.angle);
-            const dy = Math.sin(effect.angle);
-            label.position.copyFrom(labelPosition(label, this.end, dx, dy, this.zoom));
-            this.showHandles();
+            label.scale.set(1 / zoom);
+            // past the far end, clear of the shape and of the delete button while it shows
+            const halfWidth = label.width / Math.abs(label.scale.x) / 2 / zoom;
+            const halfHeight = label.height / Math.abs(label.scale.y) / 2 / zoom;
+            const placed = placeLabel(
+                this.end,
+                { x: Math.cos(effect.angle), y: Math.sin(effect.angle) },
+                halfWidth, halfHeight,
+                OverlayMetrics.labelGap / zoom,
+                OverlayMetrics.labelPadding / zoom,
+                areaEffectOutline(effect),
+                this.showsDeleteButton ? [button.box] : [],
+                box => insideAreaEffect(effect, { x: (box.minX + box.maxX) / 2, y: (box.minY + box.maxY) / 2 }),
+            );
+            label.position.copyFrom(placed.center);
         }
+        this.showHandles();
+    }
+
+    /** Whether the delete button shows: selected, and not a draft being dragged. */
+    private get showsDeleteButton(): boolean {
+        return this.selected && !this.draft;
     }
 
     async drawAsset(asset: Asset) {
@@ -284,7 +304,8 @@ export class AreaEffectView extends View {
     /** Shows `selected` and `editing` without drawing again. */
     applySelection() {
         this.visible = !this.areaEffect.hidden && !this.editing;
-        this.showHandles();
+        // the size label makes room for the delete button while it shows
+        this.layoutHandles();
         this.updateShapeVisibility();
     }
 
@@ -295,7 +316,7 @@ export class AreaEffectView extends View {
             return;
         }
         handles.visible = this.selected || this.draft;
-        handles.children[2].visible = this.selected && !this.draft;
+        handles.children[2].visible = this.showsDeleteButton;
         if (this.sizeLabel) {
             this.sizeLabel.visible = handles.visible && this.sizeLabel.text != "";
         }

@@ -3,7 +3,7 @@ import { View } from './view';
 import { Grid } from '../models/grid';
 import { Measurement } from 'src/app/shared/models/measurement';
 import { measurementLabels } from '../models/measure';
-import { measurementDeleteButton } from '../models/hit-testing';
+import { measurementDeleteButtonPlacement } from '../models/hit-testing';
 import { makeDeleteButton, makeHandle, makeLabel, placeOverlay } from './overlay';
 import { Box, placeLabel, preferredLabelDirection, Segment } from '../models/label-placement';
 import { OverlayMetrics } from '../models/overlay-metrics';
@@ -100,7 +100,6 @@ export class MeasurementView extends View {
         }
         texts.forEach((text, i) => this.labels.children[i].text = text)
 
-        this.layoutOverlays()
         this.applySelection()
         return this;
     }
@@ -113,7 +112,7 @@ export class MeasurementView extends View {
         }
     }
 
-    /** Shows `selected` and `editing` without drawing again. */
+    /** Shows `selected` and `editing` without drawing again; the labels make room for the delete button. */
     applySelection() {
         this.visible = !this.measurement.hidden && !this.editing
         if (this.handles) {
@@ -123,6 +122,7 @@ export class MeasurementView extends View {
         }
         if (this.deleteButton) {
             this.deleteButton.visible = this.selected && !this.draft && this.measurement.data.length >= 4
+            this.layoutOverlays()
         }
     }
 
@@ -140,7 +140,12 @@ export class MeasurementView extends View {
         for (let i = 0; i + 3 < data.length; i += 2) {
             segments.push([{ x: data[i], y: data[i + 1] }, { x: data[i + 2], y: data[i + 3] }])
         }
-        const taken: Box[] = []
+        // the delete button first, beside the end; the labels keep clear of it while it shows
+        const button = data.length >= 4 ? measurementDeleteButtonPlacement(this.measurement, zoom) : null
+        if (button) {
+            placeOverlay(this.deleteButton, button.center, zoom)
+        }
+        const taken: Box[] = button && this.deleteButton.visible ? [button.box] : []
         this.labels.children.forEach((label, i) => {
             // label i is at point i + 1
             const index = i + 1
@@ -160,10 +165,6 @@ export class MeasurementView extends View {
             label.position.copyFrom(placed.center)
             taken.push(placed.box)
         })
-
-        if (data.length >= 4) {
-            placeOverlay(this.deleteButton, measurementDeleteButton(this.measurement, zoom), zoom)
-        }
     }
 
     clear() {

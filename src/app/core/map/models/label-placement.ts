@@ -57,8 +57,9 @@ const turns = [0, 1, -1, 2, -2, 3, -3, 4].map(step => step * Math.PI / 4)
 /**
  * Where a label goes beside a point, clear of the lines and of labels already placed: the first
  * direction, from the preferred one round to its opposite, in which the label's box — `gap` from
- * the point at its near side, grown by `padding` — crosses no segment and no box in `taken`. When
- * none is clear, the preferred one.
+ * the point at its near side, grown by `padding` — crosses no segment, no box in `taken`, and isn't
+ * `blocked` (inside a shape, say). When none is clear, the preferred one. The delete buttons are
+ * placed the same way.
  *
  * @param halfWidth Half the label's width, in map pixels; `halfHeight` likewise.
  * @returns The label's centre and its box, to add to `taken` for the next label.
@@ -72,6 +73,7 @@ export function placeLabel(
     padding: number,
     segments: Segment[],
     taken: Box[],
+    blocked?: (box: Box) => boolean,
 ): { center: PIXI.Point, box: Box } {
     const length = Math.hypot(preferred.x, preferred.y)
     const base = length > 0 ? Math.atan2(preferred.y, preferred.x) : -Math.PI / 2
@@ -90,7 +92,9 @@ export function placeLabel(
         }
         const candidate = { center, box }
         first ??= candidate
-        const clear = !segments.some(([a, b]) => segmentIntersectsBox(a, b, box)) && !taken.some(other => boxesOverlap(other, box))
+        const clear = !segments.some(([a, b]) => segmentIntersectsBox(a, b, box))
+            && !taken.some(other => boxesOverlap(other, box))
+            && !blocked?.(box)
         if (clear) {
             return candidate
         }

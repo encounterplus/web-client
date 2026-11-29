@@ -48,17 +48,3 @@ export function placeOverlay(overlay: PIXI.Container, point: PIXI.PointData, zoo
     overlay.position.set(point.x, point.y)
     overlay.scale.set(1 / zoom)
 }
-
-/**
- * Where a label goes so its near side is `gap` screen points from `point` along the unit vector
- * (dx, dy), in map pixels: the label's own size counts, so long text doesn't run back over the point.
- */
-export function labelPosition(label: PIXI.Text, point: PIXI.PointData, dx: number, dy: number, zoom: number): PIXI.Point {
-    // the label's size on screen, before the scale `placeOverlay` gives it
-    const halfWidth = label.width / Math.abs(label.scale.x) / 2
-    const halfHeight = label.height / Math.abs(label.scale.y) / 2
-    // how far the centre sits from the edge facing the point, along (dx, dy)
-    const reach = Math.abs(dx) * halfWidth + Math.abs(dy) * halfHeight
-    const distance = (OverlayMetrics.labelGap + reach) / zoom
-    return new PIXI.Point(point.x + dx * distance, point.y + dy * distance)
-}
