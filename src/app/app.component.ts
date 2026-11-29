@@ -275,6 +275,11 @@ export class AppComponent implements OnInit, AfterViewInit {
     }
   }
 
+  /** The map asks for a tool: the toolbar picks it, which sets it on the map as a click would. */
+  toolRequestedAction(tool: Tool) {
+    this.toolbarComponent?.selectTool(tool)
+  }
+
   activeToolAction(tool: Tool) {
     if (this.mapComponent) {
       this.mapComponent.mapContainer.setActiveTool(tool)

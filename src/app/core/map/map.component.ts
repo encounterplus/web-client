@@ -1,4 +1,5 @@
-import { Component, OnInit, AfterViewInit, ViewChild, Input, HostListener, OnChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, Input, Output, EventEmitter, HostListener, OnChanges, ChangeDetectionStrategy } from '@angular/core';
+import { Tool } from '../toolbar/toolbar.component';
 import { CanvasContainerDirective } from './canvas-container.directive';
 import * as PIXI from 'pixi.js'
 import { Viewport } from 'pixi-viewport';
@@ -27,6 +28,10 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
 
   @Input()
   public state: AppState = new AppState();
+
+  /** A tool the map asks for, as the area effect tool hands over to moving once it placed one. */
+  @Output()
+  public toolRequested = new EventEmitter<Tool>();
 
   width = 0;
   height = 0;
@@ -85,6 +90,7 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
       // create map container
       this.mapContainer = new MapContainer(this.dataService);
       this.mapContainer.onError = (message) => this.toastService.showError(message);
+      this.mapContainer.onToolRequested = (tool) => this.toolRequested.emit(tool);
       this.trackedObjectsContainer = new TrackedObjectsContainer(this.dataService, this.state)
 
       // add the viewport to the stage
@@ -110,8 +116,12 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
           })
       }
 
+      // handles and labels on the map keep one size on screen
+      this.viewport.on("zoomed", () => this.mapContainer?.setZoom(this.viewport.scale.x));
+
       // save viewport state on zoom
       this.viewport.on("zoomed-end", (event) => {
+        this.mapContainer?.setZoom(this.viewport.scale.x)
         let viewport = this.viewport
         let obj = { x: Math.round(viewport.center.x), y: Math.round(viewport.center.y), zoom: viewport.scale.x }
 
@@ -317,6 +327,8 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
       this.viewport.setZoom(this.state.map.zoom)
     }
 
+    this.mapContainer.setZoom(this.viewport.scale.x)
+
     // set center
     const x = ((this.state.map.x / this.state.map.zoom) + (this.mapContainer.w / 2))
     const y = ((this.state.map.y / this.state.map.zoom) + (this.mapContainer.h / 2))
@@ -360,6 +372,7 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
   @HostListener('window:keydown', ['$event'])
   onKeydown(event: KeyboardEvent) {
     if (event.target instanceof HTMLInputElement) return
+    if (this.handleSelectionKey(event)) return
     switch (event.code) {
       case "ArrowUp":
         this.kb.arrowUp = true;
@@ -391,6 +404,35 @@ export class MapComponent implements OnInit, AfterViewInit, OnChanges {
       case "Escape":
         this.kb.keyEsc = true;
         break;
+    }
+  }
+
+  /**
+   * Delete or Backspace deletes what a drawing tool has selected, Esc deselects it; anything typed
+   * into a field is left alone.
+   *
+   * @returns Whether the key was taken.
+   */
+  private handleSelectionKey(event: KeyboardEvent): boolean {
+    const target = event.target as HTMLElement | null
+    if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) {
+      return false
+    }
+    const tool = this.mapContainer?.selectingTool
+    if (!tool?.selectedId) {
+      return false
+    }
+    switch (event.code) {
+      case "Delete":
+      case "Backspace":
+        event.preventDefault()
+        tool.deleteSelected()
+        return true
+      case "Escape":
+        tool.deselect()
+        return true
+      default:
+        return false
     }
   }
 

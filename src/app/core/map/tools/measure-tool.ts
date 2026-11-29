@@ -5,104 +5,158 @@ import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
 import { Utils } from 'src/app/shared/utils';
 import { Grid } from '../models/grid';
-import { DrawingTool, MapToolHost } from './map-tool';
+import { deleteButtonRadius, measurementDeleteButton, measurementPart, Part } from '../models/hit-testing';
 import { snappedPoint } from '../models/snapping';
 import { MeasurementView } from '../views/measurement-view';
+import { MapObjectKind } from './map-tool';
+import { Draft, GesturePart, ObjectTool } from './object-tool';
 
 /**
- * Draws one measurement by dragging — press at the start, release at the end, both snapped to the
- * grid unless snapping is off — and asks the app to place it. The draft stays on the map until the app answers: then the placed one is drawn and
- * the draft dropped, or a refusal is shown and the draft dropped. One segment; waypoints may come
- * later.
+ * Draws measurements by dragging — press at the start, release at the end, both snapped to the
+ * grid unless snapping is off — and grows the ones this client drew: a drag from the first or last
+ * point adds a point there, so a measurement gets as many as it needs. The tool stays up after a
+ * measurement, as in the app. Changing one is the move tool's: a drag on a point moves that point,
+ * a drag on the line moves the whole measurement.
  */
-export class MeasureTool implements DrawingTool {
+export class MeasureTool extends ObjectTool<Measurement> {
 
-  /** The measurement being drawn or sent; `undefined` between gestures. */
-  private draft?: MeasurementView
-  /** Whether the draft has been sent and waits for the app's answer. */
-  private sending = false
-  /** Where the press was; the start may have snapped away from it. */
-  private pressed?: PIXI.Point
+  readonly kind: MapObjectKind = 'measurement'
+  protected readonly noun = 'measurement'
+  protected readonly events = { create: WSEventName.createMeasurement, update: WSEventName.updateMeasurement, delete: WSEventName.deleteMeasurement }
 
-  constructor(private host: MapToolHost) { }
-
-  /** Whether a measurement is being drawn, so pointer moves and releases belong to the tool. */
-  get isDrawing(): boolean {
-    return this.draft != null && !this.sending
+  protected placed(): Measurement[] {
+    return this.host.state.map?.measurements ?? []
   }
 
-  /** Starts a measurement at a point on the map; ignored while the last one waits for its answer. */
-  begin(point: PIXI.PointData, snaps: boolean) {
-    if (this.sending) {
-      return
-    }
-    this.cancel()
-    this.pressed = new PIXI.Point(point.x, point.y)
+  protected mayChange(measurement: Measurement): boolean {
+    return this.host.state.mayChangeMeasurement(measurement)
+  }
+
+  protected part(measurement: Measurement, point: PIXI.PointData, tolerance: number): Part | null {
+    return measurementPart(measurement, point, tolerance)
+  }
+
+  protected deleteButton(measurement: Measurement) {
+    return { center: measurementDeleteButton(measurement, this.host.zoom), radius: deleteButtonRadius(this.host.zoom) }
+  }
+
+  protected created(point: PIXI.PointData, snaps: boolean): Measurement {
     const { x, y } = snappedPoint(this.host.grid, point, snaps)
-    const measurement: Measurement = {
+    return {
       id: uuidv4(),
       type: ToolOptions.measurementType,
       color: Utils.userColor(),
       hidden: false,
       data: [x, y, x, y],
     }
-    this.draft = new MeasurementView(measurement, this.host.grid)
-    this.host.toolLayer.addChild(this.draft)
-    this.draft.draw()
   }
 
-  /** Moves the end of the measurement being drawn. */
-  move(point: PIXI.PointData, snaps: boolean) {
-    if (!this.isDrawing || !this.draft) {
-      return
-    }
-    const end = snappedPoint(this.host.grid, point, snaps)
-    const data = this.draft.measurement.data
-    data[2] = end.x
-    data[3] = end.y
-    this.draft.draw()
+  /** Inside the tool, a drag from either end draws on from there; anywhere else draws a new one. */
+  protected toolPart(part: Part): GesturePart | null {
+    return part == 'start' ? 'prepend' : part == 'end' ? 'append' : null
   }
 
-  /**
-   * Ends the measurement at a point and sends it. A drag too short to mean anything — a tap, or
-   * one whose ends snapped onto the same point — is dropped without asking.
-   */
-  async end(point: PIXI.PointData, snaps: boolean) {
-    if (!this.isDrawing || !this.draft) {
-      return
+  protected dragged(original: Measurement, part: GesturePart | null, pressed: PIXI.PointData, point: PIXI.PointData, snaps: boolean): Measurement {
+    const measurement = this.copy(original)
+    const data = measurement.data
+    const n = data.length
+    const grid = this.host.grid
+    if (typeof part == 'number') {
+      // a point between the ends moves on its own
+      const moved = snappedPoint(grid, point, snaps)
+      data[2 * part] = moved.x
+      data[2 * part + 1] = moved.y
+      return measurement
     }
-    this.move(point, snaps)
-    const draft = this.draft
-    const [ax, ay, bx, by] = draft.measurement.data
-    const dragged = this.pressed ? Math.hypot(point.x - this.pressed.x, point.y - this.pressed.y) : 0
-    if (dragged < MeasureTool.minimumLength(this.host.grid) || (ax == bx && ay == by)) {
-      this.cancel()
-      return
-    }
-
-    // only what a player may send: the app refuses anything else
-    const { id, type, color, data } = draft.measurement
-    this.sending = true
-    try {
-      await this.host.change(WSEventName.createMeasurement, { id, type, color, data })
-      await this.host.redrawMeasurements()
-    } catch (error) {
-      this.host.showError(`The measurement wasn't placed: ${(error as Error).message}`)
-    } finally {
-      this.sending = false
-      if (this.draft === draft) {
-        this.cancel()
+    switch (part) {
+      case 'append': {
+        // a point on the last one adds nothing
+        const end = snappedPoint(grid, point, snaps)
+        if (end.x != data[n - 2] || end.y != data[n - 1]) {
+          data.push(end.x, end.y)
+        }
+        break
+      }
+      case 'prepend': {
+        const start = snappedPoint(grid, point, snaps)
+        if (start.x != data[0] || start.y != data[1]) {
+          data.unshift(start.x, start.y)
+        }
+        break
+      }
+      case null:
+      case 'end': {
+        const end = snappedPoint(grid, point, snaps)
+        data[n - 2] = end.x
+        data[n - 1] = end.y
+        break
+      }
+      case 'start': {
+        const start = snappedPoint(grid, point, snaps)
+        data[0] = start.x
+        data[1] = start.y
+        break
+      }
+      case 'body': {
+        // the start snaps, and every point follows it
+        const start = snappedPoint(grid, { x: data[0] + point.x - pressed.x, y: data[1] + point.y - pressed.y }, snaps)
+        const dx = start.x - data[0]
+        const dy = start.y - data[1]
+        for (let i = 0; i + 1 < n; i += 2) {
+          data[i] += dx
+          data[i + 1] += dy
+        }
+        break
       }
     }
+    return measurement
   }
 
-  /** Drops the measurement being drawn, without sending it. One already sent stays until answered. */
-  cancel() {
-    if (this.sending || !this.draft) {
-      return
+  protected copy(measurement: Measurement): Measurement {
+    return { ...measurement, data: [...measurement.data] }
+  }
+
+  protected makeDraft(measurement: Measurement, editing: boolean): Draft<Measurement> {
+    const view = new MeasurementView(measurement, this.host.grid)
+    view.selected = editing
+    view.draft = true
+    view.zoom = this.host.zoom
+    this.host.toolLayer.addChild(view)
+    view.draw()
+    return {
+      update: (measurement) => {
+        view.measurement = measurement
+        view.draw()
+      },
+      destroy: () => view.destroy({ children: true }),
     }
-    this.draft.destroy({ children: true })
-    this.draft = undefined
+  }
+
+  protected createData(measurement: Measurement) {
+    // only what a player may send: the app refuses anything else
+    const { id, type, color, data } = measurement
+    return { id, type, color, data }
+  }
+
+  protected changedData(original: Measurement, edited: Measurement) {
+    const same = original.data.length == edited.data.length && original.data.every((value, i) => value == edited.data[i])
+    return same ? null : { id: edited.id, data: edited.data }
+  }
+
+  protected minimumDrag(): number {
+    return MeasureTool.minimumLength(this.host.grid)
+  }
+
+  protected isEmpty(measurement: Measurement): boolean {
+    const [ax, ay, bx, by] = measurement.data
+    return ax == bx && ay == by
+  }
+
+  protected removePlaced(id: string) {
+    const map = this.host.state.map
+    if (map) {
+      map.measurements = map.measurements.filter(measurement => measurement.id != id)
+    }
   }
 
   /** Shorter than this, in map pixels, a drag is a tap: a fifth of a cell. */

@@ -1,5 +1,5 @@
 <div id="app" class="h-100 d-flex flex-column {{state.device}}" appDisableRightClick>
-  <app-map [state]="state" class="h-100"></app-map>
+  <app-map [state]="state" class="h-100" (toolRequested)="toolRequestedAction($event)"></app-map>
   <app-toolbar id="toolbar" [state]="state" [unreadMessages]="this.unreadMessages()" (action)="toolbarAction($event)" (panel)="activePanelAction($event)" (tool)="activeToolAction($event)"></app-toolbar>
 
   @if (characterBar) {

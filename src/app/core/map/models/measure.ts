@@ -44,6 +44,18 @@ export function measurementLabel(grid: Grid, type: MeasurementType | undefined, 
     return measured.cells != null ? `${measured.cells} (${distance})` : distance
 }
 
+/**
+ * The labels along a measurement, as the app shows them: at every point after the first, the
+ * distance from the start up to it — `10 ft`, then `19 ft`.
+ */
+export function measurementLabels(grid: Grid, type: MeasurementType | undefined, data: number[]): string[] {
+    const labels: string[] = []
+    for (let end = 4; end <= data.length; end += 2) {
+        labels.push(measurementLabel(grid, type, data.slice(0, end)))
+    }
+    return labels
+}
+
 /** A distance with at most one decimal, without a trailing `.0`. */
 export function formatDistance(value: number): string {
     return `${Math.round(value * 10) / 10}`

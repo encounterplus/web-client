@@ -3,7 +3,7 @@ import { GridType } from 'src/app/shared/models/map';
 import { SquareGrid } from './square-grid';
 import { HexGrid } from './hex-grid';
 import { Hex, Orientation } from './hex';
-import { formatDistance, measuredDistance, measurementLabel } from './measure';
+import { formatDistance, measuredDistance, measurementLabel, measurementLabels } from './measure';
 
 /** A 50 px square grid, 5 ft a cell: 10 px a foot. */
 function squareGrid(values: Partial<SquareGrid> = {}): SquareGrid {
@@ -100,6 +100,12 @@ describe('measuring', () => {
             const cell = Math.sqrt(3) * 50
             expect(measuredDistance(grid, MeasurementType.precise, [0, 0, cell, 0])?.distance).toBeCloseTo(5, 6)
         })
+    })
+
+    it('labels every point after the first with the distance so far, as the app does', () => {
+        expect(measurementLabels(squareGrid(), MeasurementType.precise, [0, 0, 0, 100, 60, 180])).toEqual(['10 ft', '20 ft'])
+        expect(measurementLabels(squareGrid(), MeasurementType.grid, [25, 25, 125, 25, 125, 125])).toEqual(['2 (10 ft)', '4 (20 ft)'])
+        expect(measurementLabels(squareGrid(), MeasurementType.precise, [0, 0])).toEqual([])
     })
 
     it('formats distances with one decimal at most', () => {

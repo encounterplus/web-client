@@ -4,6 +4,9 @@ import { Grid } from '../models/grid';
 import { AreaEffect, AreaEffectShape } from 'src/app/shared/models/area-effect';
 import { Asset } from 'src/app/shared/models/asset';
 import { ArtworkFrame, AssetArtwork } from './asset-artwork';
+import { areaEffectDeleteButton } from '../models/hit-testing';
+import { labelPosition, makeDeleteButton, makeHandle, makeLabel, placeOverlay } from './overlay';
+import { areaEffectLabel } from '../models/area-effect-geometry';
 
 export function toRadians(degrees: number) {
 	return degrees * Math.PI / 180;
@@ -25,9 +28,25 @@ export class AreaEffectView extends View {
     private artworkFailed = false;
 
     shapeGraphics!: PIXI.Graphics;
-    handlesGraphics!: PIXI.Graphics;
+    /** The point of origin's and far end's handles and the delete button, shown while selected. */
+    handlesGraphics!: PIXI.Container;
+    /** Screen pixels per map pixel: the handles keep one size on screen. */
+    zoom: number = 1;
+    /**
+     * The effect's size past its far end, shown with the handles. Made once and kept across draws,
+     * which a draft does on every pointer move.
+     */
+    sizeLabel?: PIXI.Text;
 
+    /** Whether the area effect tool has it selected: its handles, outline and delete button show. */
     selected: boolean = false;
+    /** Whether the area effect tool is dragging it: its draft is shown instead. */
+    editing: boolean = false;
+    /**
+     * Whether this is a drawing tool's draft, being placed or dragged: its handles show, its
+     * delete button doesn't.
+     */
+    draft: boolean = false;
 
     constructor(areaEffect: AreaEffect, grid: Grid) {
         super();
@@ -157,19 +176,50 @@ export class AreaEffectView extends View {
         return this;
     }
 
+    /** The handles, as the app draws them, and the delete button: at screen size, shown while selected. */
     async drawHandles() {
-        let graphics = new PIXI.Graphics();
-        graphics
-            .circle(this.start.x, this.start.y, 5)
-            .circle(this.end.x, this.end.y, 5)
-            .fill(new PIXI.Color(this.areaEffect.color))
-            .stroke({ width: 1, color: 0xffffff });
-        this.addChild(graphics);
+        const color = new PIXI.Color(this.areaEffect.color);
+        const handles = new PIXI.Container();
+        handles.addChild(makeHandle(color), makeHandle(color), makeDeleteButton());
+        this.addChild(handles);
 
-        graphics.visible = this.selected;
-        this.handlesGraphics = graphics;
+        // above the handles, made once
+        this.sizeLabel ??= makeLabel();
+        this.addChild(this.sizeLabel);
+
+        this.handlesGraphics = handles;
+        this.showHandles();
+        this.layoutHandles();
 
         return this;
+    }
+
+    /** Takes a new zoom: the handles stay one size on screen. */
+    applyZoom(zoom: number) {
+        this.zoom = zoom;
+        this.layoutHandles();
+    }
+
+    private layoutHandles() {
+        const handles = this.handlesGraphics;
+        if (!handles || handles.destroyed) {
+            return;
+        }
+        const [start, end, deleteButton] = handles.children;
+        placeOverlay(start, this.start, this.zoom);
+        placeOverlay(end, this.end, this.zoom);
+        placeOverlay(deleteButton, areaEffectDeleteButton(this.areaEffect, this.zoom), this.zoom);
+
+        const label = this.sizeLabel;
+        if (label) {
+            const effect = this.areaEffect;
+            label.text = effect.length > 0 ? areaEffectLabel(this.grid, effect.shape, effect) : "";
+            label.scale.set(1 / this.zoom);
+            const dx = Math.cos(effect.angle);
+            const dy = Math.sin(effect.angle);
+            label.position.copyFrom(labelPosition(label, this.end, dx, dy, this.zoom));
+            this.showHandles();
+        }
     }
 
     async drawAsset(asset: Asset) {
@@ -228,14 +278,34 @@ export class AreaEffectView extends View {
         this.alpha = this.areaEffect.opacity;
         // this.hitArea = this.calculateHitArea();
 
-        this.visible = !this.areaEffect.hidden;
+        this.visible = !this.areaEffect.hidden && !this.editing;
+    }
+
+    /** Shows `selected` and `editing` without drawing again. */
+    applySelection() {
+        this.visible = !this.areaEffect.hidden && !this.editing;
+        this.showHandles();
+        this.updateShapeVisibility();
+    }
+
+    /** Handles while selected or a draft; the delete button only while selected and still. */
+    private showHandles() {
+        const handles = this.handlesGraphics;
+        if (!handles || handles.destroyed) {
+            return;
+        }
+        handles.visible = this.selected || this.draft;
+        handles.children[2].visible = this.selected && !this.draft;
+        if (this.sizeLabel) {
+            this.sizeLabel.visible = handles.visible && this.sizeLabel.text != "";
+        }
     }
 
     clear() {
         // the outlines are made anew on every draw, which a draft does on every pointer move
         for (const child of this.removeChildren()) {
-            if (child !== this.artwork) {
-                child.destroy();
+            if (child !== this.artwork && child !== this.sizeLabel) {
+                child.destroy({ children: true });
             }
         }
 
@@ -248,11 +318,13 @@ export class AreaEffectView extends View {
     /** Stops everything this view runs. Call before dropping it. */
     dispose() {
         this.clear();
+        this.sizeLabel?.destroy();
+        this.sizeLabel = undefined;
     }
 
     onClick() {
         this.selected = !this.selected;
-        this.handlesGraphics.visible = this.selected;
+        this.showHandles();
         this.updateShapeVisibility();
     }
 

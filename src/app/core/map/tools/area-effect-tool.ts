@@ -4,143 +4,147 @@ import { AreaEffect } from 'src/app/shared/models/area-effect';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
 import { WSEventName } from 'src/app/shared/models/wsevent';
 import { Utils } from 'src/app/shared/utils';
-import { areaEffectGeometry, areaEffectLabel, cellLength } from '../models/area-effect-geometry';
+import { areaEffectGeometry, cellLength } from '../models/area-effect-geometry';
+import { Grid } from '../models/grid';
+import { areaEffectDeleteButton, areaEffectPart, deleteButtonRadius, Part } from '../models/hit-testing';
 import { snappedPoint } from '../models/snapping';
 import { AreaEffectView } from '../views/area-effect-view';
-import { DrawingTool, MapToolHost } from './map-tool';
+import { MapObjectKind } from './map-tool';
+import { Draft, ObjectTool } from './object-tool';
+import { Tool } from '../../toolbar/toolbar.component';
 
-/** A draft area effect: the effect, its view, and its size label. */
-interface Draft {
-  effect: AreaEffect
-  /** Where the press was; the point of origin may have snapped away from it. */
-  pressed: PIXI.Point
-  origin: PIXI.Point
-  container: PIXI.Container
-  view: AreaEffectView
-  label: PIXI.Text
-}
+/** The keys a drag can change, compared to send only the ones that did. */
+const geometryKeys = ['x', 'y', 'angle', 'length', 'radius'] as const
 
 /**
- * Places one area effect by dragging, in the shape last chosen (`ToolOptions.areaEffectShape`):
- * press at its point of origin — snapped to the grid — and drag to its size and direction, with
- * the size shown as it changes. As with measurements, the draft stays until the app answers.
- * Leaves `source` and `reference` unset: what an effect comes from is picked when editing it.
+ * Places area effects in the shape last chosen (`ToolOptions.areaEffectShape`) — press at the
+ * point of origin, drag to the size and direction, shown as it changes — over others too, so they
+ * can overlap. Once one is placed the move tool takes over, as in the app, where a drag on the
+ * selected effect moves it by its point of origin or shape, and resizes and turns it by its far
+ * end. Leaves `source` and `reference` alone: picking them needs pickers the client lacks.
  */
-export class AreaEffectTool implements DrawingTool {
+export class AreaEffectTool extends ObjectTool<AreaEffect> {
 
-  private draft?: Draft
-  private sending = false
+  readonly kind: MapObjectKind = 'areaEffect'
+  protected readonly noun = 'area effect'
+  protected readonly events = { create: WSEventName.createAreaEffect, update: WSEventName.updateAreaEffect, delete: WSEventName.deleteAreaEffect }
 
-  constructor(private host: MapToolHost) { }
-
-  get isDrawing(): boolean {
-    return this.draft != null && !this.sending
+  protected placed(): AreaEffect[] {
+    return this.host.state.map?.areaEffects ?? []
   }
 
-  begin(point: PIXI.PointData, snaps: boolean) {
-    if (this.sending) {
-      return
-    }
-    this.cancel()
+  protected mayChange(effect: AreaEffect): boolean {
+    return this.host.state.mayChangeAreaEffect(effect)
+  }
+
+  protected part(effect: AreaEffect, point: PIXI.PointData, tolerance: number): Part | null {
+    return areaEffectPart(effect, point, tolerance)
+  }
+
+  protected deleteButton(effect: AreaEffect) {
+    return { center: areaEffectDeleteButton(effect, this.host.zoom), radius: deleteButtonRadius(this.host.zoom) }
+  }
+
+  protected created(point: PIXI.PointData, snaps: boolean): AreaEffect {
     const grid = this.host.grid
     const origin = snappedPoint(grid, point, snaps)
-    const effect: AreaEffect = {
+    const shape = ToolOptions.areaEffectShape
+    return {
       id: uuidv4(),
-      shape: ToolOptions.areaEffectShape,
+      shape,
       color: Utils.userColor(),
       zIndex: 0,
       opacity: 1,
       hidden: false,
-      ...areaEffectGeometry(grid, ToolOptions.areaEffectShape, origin, origin, false),
+      ...areaEffectGeometry(grid, shape, origin, origin, false),
     }
-    const container = new PIXI.Container()
-    const view = new AreaEffectView(effect, grid)
-    const label = new PIXI.Text({ text: "", style: { fontFamily: 'Arial', fontSize: 24, fontWeight: 'bold', fill: 0xffffff, align: 'center', stroke: { color: 0x000000, width: 4 } } })
-    label.anchor.set(0.5, 0.5)
-    label.resolution = 2
-    container.addChild(view)
-    container.addChild(label)
-    this.host.toolLayer.addChild(container)
-    this.draft = { effect, pressed: new PIXI.Point(point.x, point.y), origin, container, view, label }
-    this.redraw()
   }
 
-  move(point: PIXI.PointData, snaps: boolean) {
-    const draft = this.draft
-    if (!this.isDrawing || !draft) {
-      return
+  protected dragged(original: AreaEffect, part: Part | null, pressed: PIXI.PointData, point: PIXI.PointData, snaps: boolean): AreaEffect {
+    const grid = this.host.grid
+    const effect = this.copy(original)
+    switch (part) {
+      case null:
+        return { ...effect, ...areaEffectGeometry(grid, effect.shape, effect, point, snaps) }
+      case 'end':
+        // resized and turned around its point of origin; a line keeps its width
+        return { ...effect, ...areaEffectGeometry(grid, effect.shape, effect, point, snaps), width: original.width }
+      case 'start': {
+        const origin = snappedPoint(grid, point, snaps)
+        return { ...effect, x: origin.x, y: origin.y }
+      }
+      case 'body': {
+        const origin = snappedPoint(grid, { x: original.x + point.x - pressed.x, y: original.y + point.y - pressed.y }, snaps)
+        return { ...effect, x: origin.x, y: origin.y }
+      }
+      default:
+        // an area effect has no points between its ends
+        return effect
     }
-    Object.assign(draft.effect, areaEffectGeometry(this.host.grid, draft.effect.shape, draft.origin, point, snaps))
-    this.redraw()
   }
 
-  /**
-   * Ends the drag and sends the effect. A drag too short to mean anything — a tap — is dropped
-   * without asking, even though snapping would have made it a cell wide.
-   */
-  async end(point: PIXI.PointData, snaps: boolean) {
-    const draft = this.draft
-    if (!this.isDrawing || !draft) {
-      return
-    }
-    if (Math.hypot(point.x - draft.pressed.x, point.y - draft.pressed.y) < AreaEffectTool.minimumLength(this.host)) {
-      this.cancel()
-      return
-    }
-    this.move(point, snaps)
+  protected copy(effect: AreaEffect): AreaEffect {
+    return { ...effect }
+  }
 
+  protected makeDraft(effect: AreaEffect, editing: boolean): Draft<AreaEffect> {
+    // the view shows the handles and the size while it is a draft
+    const view = new AreaEffectView(effect, this.host.grid)
+    view.selected = editing
+    view.draft = true
+    view.zoom = this.host.zoom
+    this.host.toolLayer.addChild(view)
+    view.draw()
+    return {
+      update: (effect) => {
+        view.areaEffect = effect
+        view.draw()
+      },
+      destroy: () => {
+        view.dispose()
+        view.destroy({ children: true })
+      },
+    }
+  }
+
+  protected createData(effect: AreaEffect) {
     // only what a player may send: the app refuses anything else
-    const { id, shape, color, x, y, angle, length, radius, width } = draft.effect
+    const { id, shape, color, x, y, angle, length, radius, width } = effect
     const data: Partial<AreaEffect> = { id, shape, color, x, y, angle, length, radius }
     if (width > 0) {
       data.width = width
     }
-    this.sending = true
-    try {
-      await this.host.change(WSEventName.createAreaEffect, data)
-      await this.host.redrawAreaEffects()
-    } catch (error) {
-      this.host.showError(`The area effect wasn't placed: ${(error as Error).message}`)
-    } finally {
-      this.sending = false
-      this.cancel()
-    }
+    return data
   }
 
-  cancel() {
-    if (this.sending || !this.draft) {
-      return
+  protected changedData(original: AreaEffect, edited: AreaEffect) {
+    const changed: Partial<AreaEffect> = {}
+    for (const key of geometryKeys) {
+      if (original[key] != edited[key]) {
+        changed[key] = edited[key]
+      }
     }
-    this.draft.view.dispose()
-    this.draft.container.destroy({ children: true })
-    this.draft = undefined
+    return Object.keys(changed).length == 0 ? null : { id: edited.id, ...changed }
+  }
+
+  protected minimumDrag(): number {
+    return AreaEffectTool.minimumLength(this.host.grid)
+  }
+
+  /** The move tool takes over, as in the app, so the next press adjusts rather than places again. */
+  protected didPlace() {
+    this.host.requestTool?.(Tool.move)
+  }
+
+  protected removePlaced(id: string) {
+    const map = this.host.state.map
+    if (map) {
+      map.areaEffects = map.areaEffects.filter(effect => effect.id != id)
+    }
   }
 
   /** Shorter than this, in map pixels, a drag is a tap: a fifth of a cell. */
-  static minimumLength(host: MapToolHost): number {
-    return Math.max(4, cellLength(host.grid) / 5)
-  }
-
-  /** Draws the draft and puts its size beside the end being dragged. */
-  private redraw() {
-    const draft = this.draft
-    if (!draft) {
-      return
-    }
-    const grid = this.host.grid
-    const effect = draft.effect
-    draft.view.draw()
-
-    const text = effect.length > 0 ? areaEffectLabel(grid, effect.shape, effect) : ""
-    draft.label.visible = text != ""
-    draft.label.text = text
-    const fontSize = Math.max(12, Math.round(grid.size * 0.36))
-    draft.label.style.fontSize = fontSize
-    draft.label.style.stroke = { color: 0x000000, width: Math.max(2, Math.round(fontSize / 6)) }
-    const offset = grid.size * 0.6 + Math.max(draft.label.width, draft.label.height) / 2
-    draft.label.position.set(
-      effect.x + Math.cos(effect.angle) * (effect.length + offset),
-      effect.y + Math.sin(effect.angle) * (effect.length + offset),
-    )
+  static minimumLength(grid: Grid): number {
+    return Math.max(4, cellLength(grid) / 5)
   }
 }

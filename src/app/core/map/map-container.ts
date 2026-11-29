@@ -36,7 +36,7 @@ import { View } from './views/view';
 import { AssetVideo } from 'src/app/shared/models/asset';
 import { MeasureTool } from './tools/measure-tool';
 import { AreaEffectTool } from './tools/area-effect-tool';
-import { DrawingTool, MapToolHost } from './tools/map-tool';
+import { DrawingTool, MapObjectKind, MapToolHost } from './tools/map-tool';
 import { ToolOptions } from 'src/app/shared/models/tool-options';
 import type { Viewport } from 'pixi-viewport';
 
@@ -80,12 +80,24 @@ export class MapContainer extends Layer implements MapToolHost {
   dragTarget?: View
 
   activePointer: Pointer | null = null
-  activeTool: Tool | null = null
+  activeTool: Tool = Tool.move
   measureTool: MeasureTool
   areaEffectTool: AreaEffectTool
 
+  /** Screen pixels per map pixel, the viewport's scale: set by the map component as it zooms. */
+  zoom = 1
+
+  /**
+   * A press with the move tool on the map itself: `tool` when it is dragging a selected object,
+   * else undecided until release — a tap selects, a drag pans. `screen` is where it was on screen,
+   * since a pan keeps the map point under the pointer.
+   */
+  private movePress?: { screen: PIXI.Point, tool?: MeasureTool | AreaEffectTool }
+
   /** Shows an error to the user; set by the map component, which has the toasts. */
   onError?: (message: string) => void
+  /** Asks the toolbar for another tool; set by the map component. */
+  onToolRequested?: (tool: Tool) => void
 
   turned: TokenView | null = null
   msk: PIXI.Graphics | null = null
@@ -140,8 +152,9 @@ export class MapContainer extends Layer implements MapToolHost {
 
     this.addChild(this.overlaySprite)
 
-    // set default event mode
-    this.eventMode = 'passive'
+    // presses on the map itself reach the container with every tool: the move tool selects and
+    // drags what this client placed, after the tokens, which get their presses first
+    this.eventMode = 'static'
 
     this
       .on('pointerup', this.onPointerUp)
@@ -155,12 +168,31 @@ export class MapContainer extends Layer implements MapToolHost {
 
     if (tool != this.activeTool) {
       this.endToolGesture()
-      this.drawingTool?.cancel()
+      this.movePress = undefined
+      this.measureTool.deselect()
+      this.areaEffectTool.deselect()
     }
     this.activeTool = tool
     // every tool but moving takes presses on the map itself, never on what is on it
-    this.eventMode = this.activeTool == Tool.move ? "passive" : "static"
     this.interactiveChildren = this.activeTool == Tool.move
+  }
+
+  /**
+   * Takes the viewport's zoom: what is drawn over measurements and area effects — handles, labels,
+   * delete buttons — stays one size on screen, as in the app.
+   */
+  setZoom(zoom: number) {
+    if (!(zoom > 0) || zoom == this.zoom) {
+      return
+    }
+    this.zoom = zoom
+    this.measurementsLayer.applyZoom(zoom)
+    this.areaEffectsLayer.applyZoom(zoom)
+  }
+
+  /** The tool holding a selection, whatever the active tool: one object is selected at most. */
+  get selectingTool(): DrawingTool | null {
+    return [this.measureTool, this.areaEffectTool].find(tool => tool.selectedId != null) ?? null
   }
 
   /** The tool that places things by dragging, when one is active. */
@@ -186,18 +218,23 @@ export class MapContainer extends Layer implements MapToolHost {
     return this.dataService.change(name, data)
   }
 
-  async redrawMeasurements() {
-    this.measurementsLayer.update()
-    await this.measurementsLayer.draw()
+  async redrawPlaced(kind: MapObjectKind) {
+    const layer = kind == 'measurement' ? this.measurementsLayer : this.areaEffectsLayer
+    layer.update()
+    await layer.draw()
   }
 
-  async redrawAreaEffects() {
-    this.areaEffectsLayer.update()
-    await this.areaEffectsLayer.draw()
+  showPlaced(kind: MapObjectKind, selectedId: string | undefined, editingId: string | undefined) {
+    const layer = kind == 'measurement' ? this.measurementsLayer : this.areaEffectsLayer
+    layer.showSelection(selectedId, editingId)
   }
 
   showError(message: string) {
     this.onError?.(message)
+  }
+
+  requestTool(tool: Tool) {
+    this.onToolRequested?.(tool)
   }
 
   /** The viewport holding the map, whose dragging a tool pauses while it draws. */
@@ -227,9 +264,9 @@ export class MapContainer extends Layer implements MapToolHost {
 
     console.debug("updating map")
     if (this.map?.id != this.state.map?.id) {
-      // a draft drawn on the map before belongs to no map now
-      this.measureTool.cancel()
-      this.areaEffectTool.cancel()
+      // a draft or a selection on the map before belongs to no map now
+      this.measureTool.deselect()
+      this.areaEffectTool.deselect()
     }
     this.map = this.state.map
 
@@ -583,6 +620,11 @@ export class MapContainer extends Layer implements MapToolHost {
   }
 
   onPointerUp(event: any) {
+    if (this.activeTool == Tool.move) {
+      this.endMovePress(event)
+      return
+    }
+
     const tool = this.drawingTool
     if (tool) {
       // the gesture ends whether or not a draft was being drawn: the map pans again
@@ -612,6 +654,11 @@ export class MapContainer extends Layer implements MapToolHost {
   }
 
   onPointerDown(event: any) {
+    if (this.activeTool == Tool.move) {
+      this.beginMovePress(event)
+      return
+    }
+
     const tool = this.drawingTool
     if (tool) {
       event.stopPropagation();
@@ -651,7 +698,7 @@ export class MapContainer extends Layer implements MapToolHost {
   }
 
   onPointerMove(event: any) {
-    const tool = this.drawingTool
+    const tool = this.drawingTool ?? this.movePress?.tool
     if (tool?.isDrawing) {
       event.stopPropagation();
       tool.move(event.getLocalPosition(this), this.snaps(event))
@@ -680,6 +727,60 @@ export class MapContainer extends Layer implements MapToolHost {
       this.dataService.send({ name: WSEventName.pointerUpdated, data: this.activePointer });
     }
   }
+
+  // MARK: The move tool
+
+  /**
+   * A press with the move tool, as in the app: on the selected object it drags it (or deletes it
+   * by its delete button); anywhere else it is left to pan the map, and decided on release. Presses
+   * on tokens are theirs.
+   */
+  private beginMovePress(event: any) {
+    if (event.target !== this) {
+      return
+    }
+    this.movePress = { screen: new PIXI.Point(event.global.x, event.global.y) }
+    const point = event.getLocalPosition(this)
+    const tool = [this.measureTool, this.areaEffectTool].find(tool => tool.selectedId != null)
+    if (tool?.beginOnSelected(point)) {
+      event.stopPropagation()
+      if (tool.isDrawing) {
+        this.movePress.tool = tool
+        this.beginToolGesture()
+      }
+    }
+  }
+
+  /**
+   * Ends a move-tool press: a drag of the selected object is sent; a tap selects the object under
+   * it — measurements first, drawn above area effects — or clears the selection; a pan changes
+   * nothing.
+   */
+  private endMovePress(event: any) {
+    const press = this.movePress
+    this.movePress = undefined
+    if (!press) {
+      return
+    }
+    const point = event.getLocalPosition(this)
+    if (press.tool) {
+      event.stopPropagation()
+      this.endToolGesture()
+      press.tool.end(point, this.snaps(event))
+      return
+    }
+    const moved = Math.hypot(event.global.x - press.screen.x, event.global.y - press.screen.y)
+    if (moved > MapContainer.tapSlop) {
+      return
+    }
+    const measurement = this.measureTool.objectAt(point)
+    const effect = measurement ? null : this.areaEffectTool.objectAt(point)
+    this.measureTool.selectObject(measurement?.id)
+    this.areaEffectTool.selectObject(effect?.id)
+  }
+
+  /** How far a press may move on screen and still be a tap, in pixels. */
+  static readonly tapSlop = 6
 
   // onTokenMove(event: any) {
   //    console.debug(`token move`)
