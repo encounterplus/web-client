@@ -13,6 +13,7 @@ describe('MeasureTool', () => {
 
   beforeEach(() => {
     localStorage.removeItem('encounterplus.measurementType')
+    localStorage.removeItem('encounterplus.keepMeasurements')
     localStorage.setItem('userColor', '#12ab34')
     host = toolHostStub()
     tool = new MeasureTool(host)
@@ -103,6 +104,23 @@ describe('MeasureTool', () => {
       expect(host.toolLayer.children.length).toBe(0)
     })
 
+    it('draws a temporary measurement while dragging and drops it on release, when not keeping', async () => {
+      ToolOptions.keepsMeasurements = false
+      tool.begin({ x: 0, y: 0 }, false)
+      tool.move({ x: 200, y: 0 }, false)
+      expect(host.toolLayer.children.length).toBe(1)
+      expect(tool.isDrawing).toBeTrue()
+
+      await tool.end({ x: 300, y: 0 }, false)
+      expect(host.sent).toEqual([])
+      expect(host.redraws).toEqual([])
+      expect(host.toolLayer.children.length).toBe(0)
+      expect(host.errors).toEqual([])
+      // nothing waits for an answer: the next drag starts at once
+      tool.begin({ x: 0, y: 50 }, false)
+      expect(tool.isDrawing).toBeTrue()
+    })
+
     it('cancels a draft being drawn', () => {
       tool.begin({ x: 0, y: 0 }, false)
       tool.move({ x: 100, y: 0 }, false)
@@ -172,6 +190,23 @@ describe('MeasureTool', () => {
       tool.begin({ x: 200, y: 200 }, false)
       tool.end({ x: 250, y: 260 }, false)
       expect(host.sent[0].name).toBe(WSEventName.createMeasurement)
+    })
+
+    it('draws a new temporary measurement from the end of a kept one, leaving the kept one as it was', async () => {
+      ToolOptions.keepsMeasurements = false
+      tool.begin({ x: 300, y: 100 }, false)
+      expect(host.shown).toEqual({ selectedId: undefined, editingId: undefined })
+      await tool.end({ x: 300, y: 200 }, false)
+      expect(host.sent).toEqual([])
+      expect(host.state.map!.measurements.find(measurement => measurement.id == 'mine')!.data).toEqual([100, 100, 300, 100])
+    })
+
+    it('still changes a selected kept measurement with the move tool, when not keeping', () => {
+      ToolOptions.keepsMeasurements = false
+      tool.selectObject('mine')
+      expect(tool.beginOnSelected({ x: 300, y: 100 })).toBeTrue()
+      tool.end({ x: 300, y: 200 }, false)
+      expect(host.sent[0].name).toBe(WSEventName.updateMeasurement)
     })
 
     it('stays the tool after a measurement', async () => {

@@ -15,7 +15,9 @@ import { Draft, GesturePart, ObjectTool } from './object-tool';
  * grid unless snapping is off — and grows the ones this client drew: a drag from the first or last
  * point adds a point there, so a measurement gets as many as it needs. The tool stays up after a
  * measurement, as in the app. Changing one is the move tool's: a drag on a point moves that point,
- * a drag on the line moves the whole measurement.
+ * a drag on the line moves the whole measurement. With *Keep on Map* off (`ToolOptions.keepsMeasurements`)
+ * a measurement is temporary, as the app's ruler: it shows while dragging and is gone on release,
+ * never sent.
  */
 export class MeasureTool extends ObjectTool<Measurement> {
 
@@ -50,9 +52,20 @@ export class MeasureTool extends ObjectTool<Measurement> {
     }
   }
 
-  /** Inside the tool, a drag from either end draws on from there; anywhere else draws a new one. */
+  /**
+   * Inside the tool, a drag from either end draws on from there; anywhere else draws a new one.
+   * Temporary measurements never grow a kept one: every drag draws a new one.
+   */
   protected toolPart(part: Part): GesturePart | null {
+    if (!ToolOptions.keepsMeasurements) {
+      return null
+    }
     return part == 'start' ? 'prepend' : part == 'end' ? 'append' : null
+  }
+
+  /** Unless the user keeps measurements, one is temporary: drawn while dragging, gone on release. */
+  protected keepsNew(): boolean {
+    return ToolOptions.keepsMeasurements
   }
 
   protected dragged(original: Measurement, part: GesturePart | null, pressed: PIXI.PointData, point: PIXI.PointData, snaps: boolean): Measurement {

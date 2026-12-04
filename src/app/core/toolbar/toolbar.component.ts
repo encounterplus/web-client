@@ -91,6 +91,16 @@ export class ToolbarComponent implements OnInit, DoCheck {
     ToolOptions.snaps = !ToolOptions.snaps;
   }
 
+  /** Whether the measure tool keeps its measurements on the map, rather than dropping them on release. */
+  get keepsMeasurements(): boolean {
+    return ToolOptions.keepsMeasurements
+  }
+
+  /** Turns keeping measurements on the map on or off. */
+  toggleKeepsMeasurements() {
+    ToolOptions.keepsMeasurements = !ToolOptions.keepsMeasurements;
+  }
+
   /** The shape the area effect tool places, as last chosen. */
   get areaEffectShape(): AreaEffectShape {
     return ToolOptions.areaEffectShape

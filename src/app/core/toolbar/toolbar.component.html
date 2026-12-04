@@ -39,7 +39,7 @@
       <!-- as in the app: the first tap takes the tool up, a tap on the tool in use opens its menu -->
       <div class="btn-group" ngbDropdown #measureMenu="ngbDropdown" role="group" placement="bottom-start">
         <button type="button" id="measure-tool" class="btn btn-dark tool-with-menu" ngbDropdownAnchor [class.active]="activeTool == Tool.measure"
-          (click)="pressTool(Tool.measure, measureMenu)" [title]="'Measure (' + measurementTypeLabel + ') — tap again for options'" aria-label="Measure" aria-haspopup="menu">
+          (click)="pressTool(Tool.measure, measureMenu)" [title]="'Measure (' + measurementTypeLabel + (keepsMeasurements ? '' : ', temporary') + ') — tap again for options'" aria-label="Measure" aria-haspopup="menu">
           <svg class="tool-icon" viewBox="0 0 16 16" aria-hidden="true">
             <!-- a ruler, as the app's, slanted as the wand beside it -->
             <g transform="rotate(-45 8 8)">
@@ -58,6 +58,14 @@
             [title]="snaps ? 'Hold Alt to place freely' : 'Hold Alt to snap'">
             Snap to Grid
             @if (snaps) {
+              <i class="fa fa-check ms-auto" aria-hidden="true"></i>
+            }
+          </button>
+          <!-- off, a measurement is temporary: it shows while dragging and is gone on release -->
+          <button ngbDropdownItem id="measure-keep" class="d-flex align-items-center gap-2" role="menuitemcheckbox" [attr.aria-checked]="keepsMeasurements" (click)="toggleKeepsMeasurements()"
+            [title]="keepsMeasurements ? 'Measurements stay on the map' : 'Measurements disappear on release'">
+            Keep on Map
+            @if (keepsMeasurements) {
               <i class="fa fa-check ms-auto" aria-hidden="true"></i>
             }
           </button>

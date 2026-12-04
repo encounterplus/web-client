@@ -87,6 +87,14 @@ export abstract class ObjectTool<T extends { id: string }> implements DrawingToo
   protected abstract changedData(original: T, edited: T): any | null
   /** Shorter than this, in map pixels, a drag is a tap. */
   protected abstract minimumDrag(): number
+  /**
+   * Whether a new object is placed on the map when the drag ends: `false` drops it on release,
+   * without asking the app, as the measure tool's temporary measurements.
+   */
+  protected keepsNew(): boolean {
+    return true
+  }
+
   /** Whether a new object came out empty, as a measurement whose ends snapped together. */
   protected isEmpty(object: T): boolean {
     return false
@@ -190,7 +198,7 @@ export abstract class ObjectTool<T extends { id: string }> implements DrawingToo
       this.move(point, snaps)
     }
     const creating = gesture.part == null
-    const data = tapped ? null
+    const data = tapped || (creating && !this.keepsNew()) ? null
       : creating ? (this.isEmpty(gesture.object) ? null : this.createData(gesture.object))
       : this.changedData(gesture.original, gesture.object)
     if (data == null) {

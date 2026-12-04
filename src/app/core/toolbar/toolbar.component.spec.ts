@@ -53,6 +53,7 @@ describe('ToolbarComponent', () => {
       localStorage.removeItem('encounterplus.measurementType');
       localStorage.removeItem('encounterplus.areaEffectShape');
       localStorage.removeItem('encounterplus.snapToGrid');
+      localStorage.removeItem('encounterplus.keepMeasurements');
       component.state.device = null;
     });
 
@@ -140,6 +141,28 @@ describe('ToolbarComponent', () => {
       // the active tool stays as it was, and no toolbar button is left for it
       expect(component.activeTool).toBe(Tool.move);
       expect(fixture.nativeElement.querySelector('#snap-toggle')).toBeNull();
+    });
+
+    it('keep measurements on the map unless turned off in the measure menu, below snapping', () => {
+      component.state.screen.interaction = ScreenInteraction.token;
+      render();
+      const item = (id: string): HTMLElement => fixture.nativeElement.querySelector(id);
+      expect(component.keepsMeasurements).toBeTrue();
+      expect(item('#measure-keep').getAttribute('aria-checked')).toBe('true');
+      expect(item('#measure-keep').querySelector('.fa-check')).not.toBeNull();
+      expect(item('#measure-snap').nextElementSibling).toBe(item('#measure-keep'));
+      // the area effect menu has no such option
+      expect(item('#area-effect-keep')).toBeNull();
+
+      item('#measure-keep').click();
+      render();
+      expect(ToolOptions.keepsMeasurements).toBeFalse();
+      expect(item('#measure-keep').getAttribute('aria-checked')).toBe('false');
+      expect(item('#measure-keep').querySelector('.fa-check')).toBeNull();
+      expect(item('#measure-tool').title).toContain('temporary');
+
+      item('#measure-keep').click();
+      expect(ToolOptions.keepsMeasurements).toBeTrue();
     });
 
     it('take the tool up on the first tap and open its menu on the next, as the app does', () => {
