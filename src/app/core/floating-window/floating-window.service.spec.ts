@@ -1,6 +1,6 @@
 import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { FloatingWindowService, MIN_HEIGHT, MIN_WIDTH, TITLE_HEIGHT, clampRect } from './floating-window.service';
+import { FloatingWindowService, MIN_HEIGHT, MIN_WIDTH, TITLE_HEIGHT, WINDOW_CHROME, clampRect } from './floating-window.service';
 
 @Component({ template: '', standalone: false })
 class ContentStub {}
@@ -48,6 +48,77 @@ describe('FloatingWindowService', () => {
     service.close('narrow');
     service.open({ key: 'narrow', title: 'Goblin', component: ContentStub, size: { width: 420, height: 600 } });
     expect(service.windows()[0]).toEqual(jasmine.objectContaining({ x: 10, y: 20, width: 500, height: 300 }));
+  });
+
+  describe('fitting its content', () => {
+    function openFitting(key = 'goblin') {
+      service.open({ key, title: 'Goblin', component: ContentStub, size: { width: 420, height: 600 }, fitsContent: true });
+      return () => service.windows().find(window => window.key == key)!;
+    }
+
+    it('fits its height to its page\'s content once, staying centred where it was', () => {
+      const win = openFitting();
+      expect(win()).toEqual(jasmine.objectContaining({ y: 100, height: 600 }));
+      service.fitContent('goblin', 265.4);
+      expect(win()).toEqual(jasmine.objectContaining({ x: 390, y: 250, width: 420, height: 266 + WINDOW_CHROME }));
+      expect(win().size).toEqual({ width: 420, height: 266 + WINDOW_CHROME });
+
+      // once: a later height changes nothing
+      service.fitContent('goblin', 100);
+      expect(win().height).toBe(266 + WINDOW_CHROME);
+    });
+
+    it('never grows past the height it opened at, or shrinks below a window\'s', () => {
+      const tall = openFitting('tall');
+      service.fitContent('tall', 2000);
+      expect(tall().height).toBe(600);
+
+      const short = openFitting('short');
+      service.fitContent('short', 10);
+      expect(short().height).toBe(MIN_HEIGHT);
+    });
+
+    it('is restored from filling the page to the fitted height', () => {
+      const win = openFitting();
+      service.fitContent('goblin', 300);
+      service.toggleMaximized('goblin');
+      service.toggleMaximized('goblin');
+      expect(win().height).toBe(300 + WINDOW_CHROME);
+    });
+
+    it('leaves a window placed by hand, or one that opened where it was left, as it is', () => {
+      const moved = openFitting();
+      service.move('goblin', { x: 10, y: 20, width: 420, height: 500 });
+      service.fitContent('goblin', 300);
+      expect(moved().height).toBe(500);
+
+      service.close('goblin');
+      const reopened = openFitting();
+      service.fitContent('goblin', 300);
+      expect(reopened().height).toBe(500);
+    });
+
+    it('stops waiting at the height it has, when its page tells none', () => {
+      const win = openFitting();
+      service.stopFitting('goblin');
+      expect(win().fitsContent).toBeFalse();
+      service.fitContent('goblin', 300);
+      expect(win().height).toBe(600);
+      expect(() => service.stopFitting('nothing')).not.toThrow();
+    });
+
+    it('fits only windows that ask, and only to a height', () => {
+      open('sheet');
+      service.fitContent('sheet', 300);
+      expect(service.windows()[0].height).toBe(640);
+
+      const win = openFitting();
+      for (const height of [0, -5, NaN, Infinity]) {
+        service.fitContent('goblin', height);
+      }
+      expect(win().height).toBe(600);
+      expect(() => service.fitContent('nothing', 300)).not.toThrow();
+    });
   });
 
   it('cascades each next window a little down and right', () => {

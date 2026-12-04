@@ -33,7 +33,7 @@ import { Viewport } from 'pixi-viewport';
 import { ZoombarComponent } from './core/zoombar/zoombar.component';
 import { Meta } from '@angular/platform-browser';
 import { FloatingWindowService, SHEET_SIZE } from './core/floating-window/floating-window.service';
-import { STAT_BLOCK_SIZE, characterWindow, entityWindow, windowCharacterId, windowEntityReference, windowUrl } from './core/floating-window/windows';
+import { STAT_BLOCK_SIZE, characterWindow, entityWindow, windowCharacterId, windowEntityReference, windowReference, windowUrl } from './core/floating-window/windows';
 import { characterRow } from './shared/models/character';
 import { Message } from './shared/models/message';
 import { Game, emptyGame } from './shared/models/game';
@@ -328,13 +328,20 @@ export class AppComponent implements OnInit, AfterViewInit {
     return row?.url ? { ...row, url: row.url } : undefined
   }
 
+  /** Who the open windows were opened as, `role:player`: reference windows close when it changes. */
+  private windowsAccount: string | null = null
+
   /**
    * Closes the windows a new session no longer allows: a character sheet whose character isn't the
-   * player's any more, or whose address changed with the sign-in, and a stat block of a token the
-   * player doesn't control.
+   * player's any more, or whose address changed with the sign-in, a stat block of a token the
+   * player doesn't control, and, unless the GM signed in, every reference a page's link opened once
+   * someone else signed in — what one player could read, the next may not.
    */
   private closeWindowsNoLongerAllowed() {
     const session = this.session.session()
+    const account = session ? `${session.role}:${session.player?.id ?? ''}` : 'guest'
+    const accountChanged = this.windowsAccount !== null && this.windowsAccount != account
+    this.windowsAccount = account
     const characters = new Map((session?.role == 'player' ? session.characters ?? [] : [])
       .map(character => [character.id, characterRow(character, this.dataService).url]))
     const isGM = this.state.isGM
@@ -349,6 +356,9 @@ export class AppComponent implements OnInit, AfterViewInit {
       const reference = windowEntityReference(window)
       if (reference != null) {
         return !isGM && !references.has(reference)
+      }
+      if (windowReference(window) != null) {
+        return !isGM && accountChanged
       }
       return false
     })

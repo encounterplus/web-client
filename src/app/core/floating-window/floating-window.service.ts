@@ -17,6 +17,13 @@ export interface WindowSpec {
    * resized, it opens where it was left instead.
    */
   size?: WindowSize
+  /**
+   * Whether it fits its height to its page's content once the page has loaded, as the app fits an
+   * entity's card: for pages laid out on the server, such as a stat block, never a sheet, which
+   * draws itself after loading. Only the first time, at its default place: never once moved or
+   * resized, or when it opens where it was left. It stays hidden while it waits for that height.
+   */
+  fitsContent?: boolean
 }
 
 export interface WindowSize {
@@ -46,6 +53,8 @@ export const MIN_WIDTH = 280
 export const MIN_HEIGHT = 200
 /** The title bar's height, which always stays on the page so a window can be dragged back. */
 export const TITLE_HEIGHT = 32
+/** What a window adds around its content's height: the title bar and the window's top and bottom borders. */
+export const WINDOW_CHROME = TITLE_HEIGHT + 2
 /** How much of a window stays on the page when dragged past its left or right edge. */
 export const KEEP_VISIBLE = 96
 /** How far each new window opens from the one before, so they don't stack exactly. */
@@ -111,8 +120,25 @@ export class FloatingWindowService {
       return
     }
     const saved = this.saved()[spec.key]
-    const rect = this.clamp(isRect(saved) ? saved : this.defaultRect(spec.size ?? SHEET_SIZE))
-    this.list.update(list => [...list, { ...spec, ...rect, z: ++this.topZ }])
+    const placed = isRect(saved)
+    const rect = this.clamp(placed ? saved : this.defaultRect(spec.size ?? SHEET_SIZE))
+    this.list.update(list => [...list, { ...spec, ...rect, z: ++this.topZ, fitsContent: !!spec.fitsContent && !placed }])
+  }
+
+  /**
+   * Fits a window that `fitsContent` to the height of its page's content, once: no taller than it
+   * opened, no shorter than a window can be, and still centred where it was. Its default size
+   * becomes the fitted one, so restoring it from filling the page brings it back to that.
+   */
+  fitContent(key: string, contentHeight: number) {
+    const window = this.list().find(window => window.key == key)
+    if (!window?.fitsContent || !Number.isFinite(contentHeight) || contentHeight <= 0) {
+      return
+    }
+    const height = Math.min(window.height, Math.max(MIN_HEIGHT, Math.ceil(contentHeight) + WINDOW_CHROME))
+    const rect = this.clamp({ x: window.x, y: window.y + (window.height - height) / 2, width: window.width, height })
+    const size = { ...(window.size ?? SHEET_SIZE), height: rect.height }
+    this.list.update(list => list.map(window => window.key == key ? { ...window, ...rect, size, fitsContent: false } : window))
   }
 
   close(key: string) {
@@ -139,7 +165,8 @@ export class FloatingWindowService {
   /** Places a window, kept within the page, and remembers it for the next time its key opens. */
   move(key: string, rect: WindowRect) {
     const clamped = this.clamp(rect)
-    this.list.update(list => list.map(window => window.key == key ? { ...window, ...clamped } : window))
+    // placed by hand: its content no longer decides its height
+    this.list.update(list => list.map(window => window.key == key ? { ...window, ...clamped, fitsContent: false } : window))
     this.save(key, clamped)
   }
 
@@ -159,6 +186,16 @@ export class FloatingWindowService {
     const rect = this.clamp(this.defaultRect(window.size ?? SHEET_SIZE, false))
     this.list.update(list => list.map(window => window.key == key ? { ...window, ...rect, maximized: false } : window))
     this.forget(key)
+  }
+
+  /**
+   * Stops a window waiting to fit its content, at the height it has: its page told no height,
+   * such as one without the sheet SDK in a web client served from elsewhere than the app.
+   */
+  stopFitting(key: string) {
+    if (this.list().some(window => window.key == key && window.fitsContent)) {
+      this.list.update(list => list.map(window => window.key == key ? { ...window, fitsContent: false } : window))
+    }
   }
 
   /** Takes the page's new size and brings any window it left off the page back on. */

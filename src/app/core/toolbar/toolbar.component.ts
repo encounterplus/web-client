@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, ElementRef, Output, EventEmitter, ChangeDetectorRef, ChangeDetectionStrategy, DoCheck } from '@angular/core';
+import { Component, OnInit, Input, ElementRef, Output, EventEmitter, ChangeDetectorRef, ChangeDetectionStrategy, DoCheck, QueryList, ViewChildren } from '@angular/core';
 import { NgbDropdown } from '@ng-bootstrap/ng-bootstrap';
 import { AppState, RunMode } from 'src/app/shared/models/app-state';
 import { ScreenInteraction } from 'src/app/shared/models/screen';
@@ -100,6 +100,10 @@ export class ToolbarComponent implements OnInit, DoCheck {
 
   activeTool: Tool = Tool.move;
 
+  /** Every menu in the toolbar, closed when another tool is taken up. */
+  @ViewChildren(NgbDropdown)
+  private menus?: QueryList<NgbDropdown>;
+
   messages: Boolean = false;
   videoControlsVisible: Boolean = false;
   videoPaused: boolean = false;
@@ -121,13 +125,15 @@ export class ToolbarComponent implements OnInit, DoCheck {
 
   /**
    * A tap on a tool with a menu, as in the app: it takes the tool up, or — on the tool already in
-   * use — opens or closes its menu.
+   * use — opens or closes its menu. Taking a tool up closes every open menu itself: ng-bootstrap
+   * closes a menu only on a pointer press outside it, never on a keyboard press of another tool.
    */
   pressTool(tool: Tool, menu: Pick<NgbDropdown, 'toggle' | 'close'>) {
     if (this.activeTool == tool) {
       menu.toggle();
     } else {
       menu.close();
+      this.menus?.forEach(open => open.close());
       this.selectTool(tool);
     }
   }

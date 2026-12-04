@@ -1,7 +1,7 @@
 import { Component, Input, inject } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { FloatingWindowComponent, resized } from './floating-window.component';
-import { FloatingWindowService, MIN_HEIGHT, MIN_WIDTH } from './floating-window.service';
+import { FloatingWindowComponent, resized, FIT_GRACE, FIT_WAIT } from './floating-window.component';
+import { FloatingWindowService, MIN_HEIGHT, MIN_WIDTH, WINDOW_CHROME } from './floating-window.service';
 import { FloatingWindowRef } from './floating-window-ref';
 
 @Component({ selector: 'app-content-stub', template: '<p class="stub">{{ text }}</p>', standalone: false })
@@ -144,6 +144,73 @@ describe('FloatingWindowComponent', () => {
     content.ref.back.set(null);
     fixture.detectChanges();
     expect(element.querySelector('.nav-back')).toBeNull();
+  });
+
+  it('fits itself to its content\'s height once the content knows it, when it fits its content', () => {
+    windows.close('a');
+    // not where the window was left, which never fits its content
+    localStorage.removeItem('encounterplus.windows');
+    windows.open({ key: 'a', title: 'Goblin', component: NavigatingStub, size: { width: 420, height: 600 }, fitsContent: true });
+    expect(rect().height).toBe(600);
+    render();
+    const content: NavigatingStub = fixture.debugElement.query(debug => debug.componentInstance instanceof NavigatingStub).componentInstance;
+    content.ref.contentHeight.set(300);
+    fixture.detectChanges();
+    expect(rect().height).toBe(300 + WINDOW_CHROME);
+  });
+
+  describe('waiting for its content\'s height', () => {
+    let content: NavigatingStub;
+
+    beforeEach(() => {
+      jasmine.clock().install();
+      windows.close('a');
+      localStorage.removeItem('encounterplus.windows');
+      windows.open({ key: 'a', title: 'Goblin', component: NavigatingStub, size: { width: 420, height: 600 }, fitsContent: true });
+      render();
+      content = fixture.debugElement.query(debug => debug.componentInstance instanceof NavigatingStub).componentInstance;
+    });
+
+    afterEach(() => jasmine.clock().uninstall());
+
+    const hidden = () => element.classList.contains('fitting');
+
+    it('stays hidden until it has fitted', () => {
+      expect(hidden()).toBeTrue();
+      expect(getComputedStyle(element).visibility).toBe('hidden');
+      content.ref.contentHeight.set(300);
+      fixture.detectChanges();
+      render();
+      expect(hidden()).toBeFalse();
+      expect(rect().height).toBe(300 + WINDOW_CHROME);
+    });
+
+    it('shows a moment after its page loaded when the page tells no height', () => {
+      content.ref.contentLoaded.set(true);
+      fixture.detectChanges();
+      jasmine.clock().tick(FIT_GRACE - 1);
+      render();
+      expect(hidden()).toBeTrue();
+      jasmine.clock().tick(1);
+      render();
+      expect(hidden()).toBeFalse();
+      expect(rect().height).toBe(600);
+    });
+
+    it('shows after a while at most, loaded or not', () => {
+      jasmine.clock().tick(FIT_WAIT - 1);
+      render();
+      expect(hidden()).toBeTrue();
+      jasmine.clock().tick(1);
+      render();
+      expect(hidden()).toBeFalse();
+    });
+
+    it('is never hidden where it fills the page', () => {
+      windows.viewportChanged(390, 844);
+      render();
+      expect(hidden()).toBeFalse();
+    });
   });
 
   it('does not move from the back button', () => {

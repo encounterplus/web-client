@@ -22,6 +22,12 @@ $handle: 8px;
     user-select: none;
 }
 
+// waiting for its content's height: laid out, so its page loads and can be measured at its width,
+// but not shown at a height it is about to leave
+:host(.fitting) {
+    visibility: hidden;
+}
+
 // a phone, with no room to move a window around, or a maximized window: it fills the page
 :host(.compact),
 :host(.maximized) {

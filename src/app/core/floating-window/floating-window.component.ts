@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, input, signal, untracked } from '@angular/core';
 import { FloatingWindowRef } from './floating-window-ref';
 import { FloatingWindowService, MIN_HEIGHT, MIN_WIDTH, WindowRect, WindowState } from './floating-window.service';
 
@@ -8,6 +8,10 @@ export const TAP_SLOP = 6
 export const DOUBLE_TAP_TIME = 350
 /** How close a second tap must land to the first to be a double tap, in pixels. */
 export const DOUBLE_TAP_SLOP = 24
+/** How long a window waits, hidden, for its content's height before it shows anyway, in milliseconds. */
+export const FIT_WAIT = 1500
+/** How long it waits once its content's page has loaded, which tells its height at once if ever. */
+export const FIT_GRACE = 300
 
 /** Which edges a resize handle moves: `n`, `s`, `e`, `w`, or a corner such as `se`. */
 export type ResizeEdges = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw'
@@ -27,6 +31,7 @@ interface Gesture {
  * One floating window: a title bar to drag it by, with a link to open its content in a tab of its
  * own and a close button, its content, and handles on its edges and corners to resize it.
  * Double-tapping the title bar fills the page with it, and again brings it back to its default size.
+ * One that fits its content stays hidden until it has, or until it gave up waiting for the height.
  *
  * While a pointer drags or resizes it, the window follows locally and tells the service where it
  * ended up only when the pointer lets go. Only the window in front takes pointers in its content:
@@ -49,6 +54,7 @@ interface Gesture {
     '[class.compact]': 'compact()',
     '[class.maximized]': 'win().maximized',
     '[class.interacting]': 'live() !== null',
+    '[class.fitting]': 'fitting()',
     '[style.left.px]': 'filled() ? null : rect().x',
     '[style.top.px]': 'filled() ? null : rect().y',
     '[style.width.px]': 'filled() ? null : rect().width',
@@ -80,10 +86,30 @@ export class FloatingWindowComponent {
   /** Whether it fills the page, on a phone or maximized, where it neither moves nor resizes. */
   readonly filled = computed(() => this.compact() || !!this.win().maximized)
 
+  /** Whether it waits for its content's height, which hides it unless it fills the page anyway. */
+  private readonly waitsToFit = computed(() => !!this.win().fitsContent)
+  readonly fitting = computed(() => this.waitsToFit() && !this.filled())
+
   private gesture: Gesture | null = null
   private lastTap: { time: number, x: number, y: number } | null = null
 
-  constructor(private windows: FloatingWindowService, public ref: FloatingWindowRef) {}
+  constructor(private windows: FloatingWindowService, public ref: FloatingWindowRef) {
+    // the service fits it only if it fits its content, and only once
+    effect(() => {
+      const height = this.ref.contentHeight()
+      if (height != null) {
+        untracked(() => this.windows.fitContent(this.win().key, height))
+      }
+    })
+    // shown anyway when no height comes: a moment after its page loaded, or after a while at most
+    effect(onCleanup => {
+      if (!this.waitsToFit()) {
+        return
+      }
+      const timer = setTimeout(() => this.windows.stopFitting(untracked(this.win).key), this.ref.contentLoaded() ? FIT_GRACE : FIT_WAIT)
+      onCleanup(() => clearTimeout(timer))
+    })
+  }
 
   bringToFront() {
     this.windows.focus(this.win().key)
