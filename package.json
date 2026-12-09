@@ -10,7 +10,6 @@
     "test": "ng test",
     "test:ci": "ng test --watch=false",
     "lint": "ng lint",
-    "e2e": "ng e2e",
     "version": "node scripts/sync-version.mjs && git add src/manifest.json"
   },
   "private": true,
@@ -39,7 +38,6 @@
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@angular-devkit/build-angular": "^22.3.0",
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.2",
