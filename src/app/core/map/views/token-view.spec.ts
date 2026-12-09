@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { Container } from 'pixi.js';
 import { AppState } from 'src/app/shared/models/app-state';
 import { ScreenInteraction } from 'src/app/shared/models/screen';
@@ -9,7 +10,7 @@ import { ControlState, TAP_SLOP, TAP_TIME, TokenView } from './token-view';
 
 describe('TokenView taps and drags', () => {
   let state: AppState;
-  let dataService: { state: AppState, send: jasmine.Spy, showEntity: jasmine.Spy };
+  let dataService: { state: AppState, send: Mock, showEntity: Mock };
   let view: TokenView;
   let now: number;
 
@@ -17,12 +18,12 @@ describe('TokenView taps and drags', () => {
 
   beforeEach(() => {
     now = 1_000_000;
-    spyOn(Date, 'now').and.callFake(() => now);
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
     state = new AppState();
     state.screen.interaction = ScreenInteraction.none;
     // a signed-in player who plays Aria
     state.tokenControl = { playerId: 'p1', characterIds: ['aria'] };
-    dataService = { state, send: jasmine.createSpy('send'), showEntity: jasmine.createSpy('showEntity') };
+    dataService = { state, send: vi.fn(), showEntity: vi.fn() };
   });
 
   /** A token view on a map, as the layers hold it: the map follows a drag's pointer. */
@@ -51,7 +52,7 @@ describe('TokenView taps and drags', () => {
   function pointer(type: string, x: number, y: number, extra: object = {}) {
     const event: any = {
       type, pointerId: 1, global: { x, y }, shiftKey: false,
-      stopPropagation: jasmine.createSpy('stopPropagation'),
+      stopPropagation: vi.fn(),
       getLocalPosition: () => ({ x, y }),
       ...extra,
     };
@@ -68,7 +69,7 @@ describe('TokenView taps and drags', () => {
   }
 
   function moves(): ControlState[] {
-    return dataService.send.calls.allArgs()
+    return dataService.send.mock.calls
       .filter(([event]) => event.name == WSEventName.tokenMoved)
       .map(([event]) => event.data.state);
   }
@@ -80,13 +81,13 @@ describe('TokenView taps and drags', () => {
 
   it('opens the stat block of a token the player may only inspect, leaving the press to the map', () => {
     place();
-    expect(view.movable).toBeFalse();
-    expect(view.inspectable).toBeTrue();
+    expect(view.movable).toBe(false);
+    expect(view.inspectable).toBe(true);
     expect(view.eventMode).toBe('static');
 
     const down = tap();
     expect(down.stopPropagation).not.toHaveBeenCalled();
-    expect(dataService.showEntity).toHaveBeenCalledOnceWith(aria);
+    expect(dataService.showEntity).toHaveBeenCalledExactlyOnceWith(aria);
     expect(moves()).toEqual([]);
   });
 
@@ -113,11 +114,11 @@ describe('TokenView taps and drags', () => {
   it('taps a token the player can move without moving it', () => {
     state.screen.interaction = ScreenInteraction.token;
     place();
-    expect(view.movable).toBeTrue();
+    expect(view.movable).toBe(true);
 
     const down = tap();
     expect(down.stopPropagation).toHaveBeenCalled();
-    expect(dataService.showEntity).toHaveBeenCalledOnceWith(aria);
+    expect(dataService.showEntity).toHaveBeenCalledExactlyOnceWith(aria);
     expect(moves()).toEqual([]);
   });
 
@@ -127,13 +128,13 @@ describe('TokenView taps and drags', () => {
 
     view.onDragStart(pointer('pointerdown', 10, 10));
     view.onDragMove(pointer('pointermove', 12, 12));
-    expect(view.dragging).toBeFalse();
+    expect(view.dragging).toBe(false);
     view.onDragMove(pointer('pointermove', 40, 10));
-    expect(view.dragging).toBeTrue();
+    expect(view.dragging).toBe(true);
     now += 100;
     view.onDragEnd(pointer('pointerup', 40, 10));
 
-    expect(view.dragging).toBeFalse();
+    expect(view.dragging).toBe(false);
     expect(moves()).toEqual([ControlState.start, ControlState.control, ControlState.end]);
     expect(dataService.showEntity).not.toHaveBeenCalled();
   });
@@ -142,7 +143,7 @@ describe('TokenView taps and drags', () => {
     place();
     view.onDragStart(pointer('pointerdown', 10, 10));
     view.onDragMove(pointer('pointermove', 40, 10));
-    expect(view.dragging).toBeFalse();
+    expect(view.dragging).toBe(false);
     expect(moves()).toEqual([]);
   });
 
@@ -150,7 +151,7 @@ describe('TokenView taps and drags', () => {
     state.screen.interaction = ScreenInteraction.token;
     state.paused = true;
     place();
-    expect(view.movable).toBeFalse();
+    expect(view.movable).toBe(false);
     expect(view.eventMode).toBe('static');
     tap();
     expect(dataService.showEntity).toHaveBeenCalled();
@@ -169,6 +170,6 @@ describe('TokenView taps and drags', () => {
     place();
     view.onDragStart(pointer('pointerdown', 10, 10, { pointerId: 7 }));
     tap();
-    expect(dataService.showEntity).toHaveBeenCalledOnceWith(aria);
+    expect(dataService.showEntity).toHaveBeenCalledExactlyOnceWith(aria);
   });
 });

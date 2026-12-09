@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { first } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 import { LightboxService } from './lightbox.service';
 
 describe('LightboxService', () => {
@@ -14,32 +14,26 @@ describe('LightboxService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('should open lightbox with image URL and alt text', (done) => {
+  it('should open lightbox with image URL and alt text', async () => {
     service.open('test-url.jpg', 'Test Alt');
-    service.state$.pipe(first()).subscribe(state => {
-      expect(state.isOpen).toBe(true);
-      expect(state.imageUrl).toBe('test-url.jpg');
-      expect(state.imageAlt).toBe('Test Alt');
-      done();
-    });
+    const state = await firstValueFrom(service.state$);
+    expect(state.isOpen).toBe(true);
+    expect(state.imageUrl).toBe('test-url.jpg');
+    expect(state.imageAlt).toBe('Test Alt');
   });
 
-  it('should open lightbox with default alt text', (done) => {
+  it('should open lightbox with default alt text', async () => {
     service.open('test-url.jpg');
-    service.state$.pipe(first()).subscribe(state => {
-      expect(state.imageAlt).toBe('Custom Image');
-      done();
-    });
+    const state = await firstValueFrom(service.state$);
+    expect(state.imageAlt).toBe('Custom Image');
   });
 
-  it('should close lightbox', (done) => {
+  it('should close lightbox', async () => {
     service.open('test-url.jpg');
     service.close();
-    // the first state only: close() emits again 200ms later, which would call done() a second time
-    service.state$.pipe(first()).subscribe(state => {
-      expect(state.isOpen).toBe(false);
-      done();
-    });
+    // the first state only: close() emits again 200ms later, resetting to the initial state
+    const state = await firstValueFrom(service.state$);
+    expect(state.isOpen).toBe(false);
   });
 
   it('should return current state', () => {

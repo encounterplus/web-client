@@ -35,10 +35,10 @@ describe('ImageHandoutComponent', () => {
 
   it('should open the lightbox once with the image and its alt text', () => {
     const lightboxService = TestBed.inject(LightboxService);
-    const open = spyOn(lightboxService, 'open');
+    const open = vi.spyOn(lightboxService, 'open').mockImplementation(() => {});
 
     component.open();
 
-    expect(open).toHaveBeenCalledOnceWith("http://example.com/handout.png", "http://example.com/handout.png");
+    expect(open).toHaveBeenCalledExactlyOnceWith("http://example.com/handout.png", "http://example.com/handout.png");
   });
 });

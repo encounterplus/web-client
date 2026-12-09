@@ -1,3 +1,4 @@
+import type { Mock, MockInstance } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SafePipe } from 'safe-pipe';
 import { FloatingWindowRef } from './floating-window-ref';
@@ -10,7 +11,7 @@ describe('IframeContentComponent', () => {
   let fixture: ComponentFixture<IframeContentComponent>;
   let component: IframeContentComponent;
   let ref: FloatingWindowRef;
-  let links: { appOrigin: () => string | null; open: jasmine.Spy };
+  let links: { appOrigin: () => string | null; open: Mock };
   /** What the frame's address reads as: an empty page, which is skipped, unless a test loads a page. */
   let address: string | null;
 
@@ -21,14 +22,14 @@ describe('IframeContentComponent', () => {
       providers: [FloatingWindowRef, { provide: ReferenceLinks, useFactory: () => links }],
     }).compileComponents();
 
-    links = { appOrigin: () => APP_ORIGIN, open: jasmine.createSpy('open') };
+    links = { appOrigin: () => APP_ORIGIN, open: vi.fn() };
 
     address = 'about:blank';
     ref = TestBed.inject(FloatingWindowRef);
     fixture = TestBed.createComponent(IframeContentComponent);
     component = fixture.componentInstance;
     // the frame's own loads read as an empty page, so only the ones a test makes count
-    spyOn(component as any, 'frameAddress').and.callFake(() => address);
+    vi.spyOn(component as any, 'frameAddress').mockImplementation(() => address);
     fixture.componentRef.setInput('url', 'about:blank#sheet');
     fixture.detectChanges();
   });
@@ -42,9 +43,9 @@ describe('IframeContentComponent', () => {
 
   it('tells its window when the page it opened with has loaded', () => {
     component.onLoad();
-    expect(ref.contentLoaded()).toBeFalse();
+    expect(ref.contentLoaded()).toBe(false);
     load();
-    expect(ref.contentLoaded()).toBeTrue();
+    expect(ref.contentLoaded()).toBe(true);
   });
 
   it('offers nothing for the page it opened with', () => {
@@ -55,7 +56,7 @@ describe('IframeContentComponent', () => {
   it('offers to go back once the page went elsewhere', () => {
     load();
     load();
-    expect(ref.back()).toEqual(jasmine.any(Function));
+    expect(ref.back()).toEqual(expect.any(Function));
   });
 
   it('skips the empty page a frame loads before its address', () => {
@@ -124,12 +125,12 @@ describe('IframeContentComponent', () => {
 
   describe('as the host of the page in it', () => {
     let frameWindow: Window;
-    let posted: jasmine.Spy;
+    let posted: MockInstance<Window['postMessage']>;
 
     beforeEach(() => {
       const frame: HTMLIFrameElement = fixture.nativeElement.querySelector('iframe');
       frameWindow = frame.contentWindow!;
-      posted = spyOn(frameWindow, 'postMessage');
+      posted = vi.spyOn(frameWindow, 'postMessage').mockImplementation(() => {});
     });
 
     /** A message on the client's window, from the frame's page on the app's origin unless said otherwise. */
@@ -141,7 +142,7 @@ describe('IframeContentComponent', () => {
 
     it('tells each page it loads that it is the host, on the app\'s origin only', () => {
       load();
-      expect(posted).toHaveBeenCalledOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
+      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
       load();
       expect(posted).toHaveBeenCalledTimes(2);
     });
@@ -155,12 +156,12 @@ describe('IframeContentComponent', () => {
 
     it('tells a page that says it loaded again', () => {
       receive({ type: 'encounterplus:ready', version: 1 });
-      expect(posted).toHaveBeenCalledOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
+      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
     });
 
     it('opens the references its page asks for', () => {
       receive(open);
-      expect(links.open).toHaveBeenCalledOnceWith({ path: '/item/axe', title: 'Axe' });
+      expect(links.open).toHaveBeenCalledExactlyOnceWith({ path: '/item/axe', title: 'Axe' });
     });
 
     it('gives its window the height its page says it has, for the page it opened with only', () => {

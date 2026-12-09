@@ -69,7 +69,7 @@ describe('AssetVideo', () => {
                 // the point of the predicate: `resource` reads as a string, not `string | undefined`
                 expect(asset.resource.length).toBeGreaterThan(0)
             } else {
-                fail("expected a video asset")
+                expect.unreachable("expected a video asset")
             }
         })
     })

@@ -74,16 +74,16 @@ describe('SessionService', () => {
 
   it('knows an app with sign-in by its answer, and one without by anything else', async () => {
     await loadServer();
-    expect(service.supportsSignIn()).toBeTrue();
-    expect(service.allowsGuests()).toBeTrue();
+    expect(service.supportsSignIn()).toBe(true);
+    expect(service.allowsGuests()).toBe(true);
 
     await loadServer(null);
-    expect(service.supportsSignIn()).toBeFalse();
+    expect(service.supportsSignIn()).toBe(false);
   });
 
   it('an app whose guests need the guest code asks everyone to sign in', async () => {
     await loadServer({ ...server, auth: { guest: 'code' } });
-    expect(service.allowsGuests()).toBeFalse();
+    expect(service.allowsGuests()).toBe(false);
   });
 
   it('signing in keeps the token for this server, and REST requests send it', async () => {
@@ -91,7 +91,7 @@ describe('SessionService', () => {
     const session = await signIn();
     expect(session.role).toBe('player');
     expect(service.session()?.name).toBe('Alice');
-    expect(service.isSignedIn()).toBeTrue();
+    expect(service.isSignedIn()).toBe(true);
     expect(service.accessToken).toBe('ept_alice');
     expect(data.accessToken).toBe('ept_alice');
     expect(JSON.parse(localStorage.getItem('encounterplus.accessTokens')!)).toEqual({ 'server-1': 'ept_alice' });
@@ -101,15 +101,15 @@ describe('SessionService', () => {
     await loadServer();
     const signingIn = service.signIn('ZZZ-ZZZ');
     http.expectOne('http://localhost:8080/api/session').flush('no', { status: 401, statusText: 'Unauthorized' });
-    await expectAsync(signingIn).toBeRejectedWithError("That code isn't valid.");
-    expect(service.isSignedIn()).toBeFalse();
+    await expect(signingIn).rejects.toThrow("That code isn't valid.");
+    expect(service.isSignedIn()).toBe(false);
   });
 
   it('too many attempts say so', async () => {
     await loadServer();
     const signingIn = service.signIn('ZZZ-ZZZ');
     http.expectOne('http://localhost:8080/api/session').flush('slow down', { status: 429, statusText: 'Too Many Requests' });
-    await expectAsync(signingIn).toBeRejectedWithError('Too many attempts. Try again in a minute.');
+    await expect(signingIn).rejects.toThrow('Too many attempts. Try again in a minute.');
   });
 
   it('the socket signs in with the kept token before anything else', async () => {
@@ -135,7 +135,7 @@ describe('SessionService', () => {
     data.answer(WSEventName.requestFailed, { code: 'unauthenticated', message: 'not valid' });
 
     expect(await authenticating).toEqual({ refused: true });
-    expect(service.isSignedIn()).toBeFalse();
+    expect(service.isSignedIn()).toBe(false);
     expect(service.accessToken).toBeNull();
     expect(data.accessToken).toBeNull();
   });
@@ -169,18 +169,18 @@ describe('SessionService', () => {
     request.flush(null, { status: 204, statusText: 'No Content' });
     await signingOut;
 
-    expect(service.isSignedIn()).toBeFalse();
+    expect(service.isSignedIn()).toBe(false);
     expect(service.accessToken).toBeNull();
   });
 
   it('continuing as a guest is remembered per server, and signing in clears it', async () => {
     await loadServer();
-    expect(service.skippedSignIn).toBeFalse();
+    expect(service.skippedSignIn).toBe(false);
     service.skipSignIn();
-    expect(service.skippedSignIn).toBeTrue();
+    expect(service.skippedSignIn).toBe(true);
 
     await signIn();
-    expect(service.skippedSignIn).toBeFalse();
+    expect(service.skippedSignIn).toBe(false);
   });
 
   it('a client served by the app shares its token with the sheets on its origin', async () => {

@@ -73,23 +73,23 @@ describe('ToolbarComponent', () => {
     it('are offered only while the map is interactive', () => {
       component.state.screen.interaction = ScreenInteraction.none;
       render();
-      expect(component.showsDrawingTools).toBeFalse();
+      expect(component.showsDrawingTools).toBe(false);
       expect(measureButton()).toBeNull();
 
       component.state.screen.interaction = ScreenInteraction.token;
       render();
-      expect(component.showsDrawingTools).toBeTrue();
+      expect(component.showsDrawingTools).toBe(true);
       expect(measureButton()).not.toBeNull();
     });
 
     it('are never offered on a display', () => {
       component.state.screen.interaction = ScreenInteraction.all;
       component.state.runMode = RunMode.tv;
-      expect(component.showsDrawingTools).toBeFalse();
+      expect(component.showsDrawingTools).toBe(false);
 
       component.state.runMode = RunMode.normal;
       component.state.device = 'table';
-      expect(component.showsDrawingTools).toBeFalse();
+      expect(component.showsDrawingTools).toBe(false);
     });
 
     it('takes up the measure tool, and remembers how it counts', () => {
@@ -124,20 +124,20 @@ describe('ToolbarComponent', () => {
       component.state.screen.interaction = ScreenInteraction.token;
       render();
       const item = (id: string): HTMLElement => fixture.nativeElement.querySelector(id);
-      expect(component.snaps).toBeTrue();
+      expect(component.snaps).toBe(true);
       expect(item('#measure-snap').getAttribute('aria-checked')).toBe('true');
       expect(item('#measure-snap').querySelector('.fa-check')).not.toBeNull();
 
       item('#measure-snap').click();
       render();
-      expect(ToolOptions.snaps).toBeFalse();
+      expect(ToolOptions.snaps).toBe(false);
       // the other menu says so too
       expect(item('#area-effect-snap').getAttribute('aria-checked')).toBe('false');
       expect(item('#area-effect-snap').querySelector('.fa-check')).toBeNull();
 
       item('#area-effect-snap').click();
       render();
-      expect(ToolOptions.snaps).toBeTrue();
+      expect(ToolOptions.snaps).toBe(true);
       // the active tool stays as it was, and no toolbar button is left for it
       expect(component.activeTool).toBe(Tool.move);
       expect(fixture.nativeElement.querySelector('#snap-toggle')).toBeNull();
@@ -147,7 +147,7 @@ describe('ToolbarComponent', () => {
       component.state.screen.interaction = ScreenInteraction.token;
       render();
       const item = (id: string): HTMLElement => fixture.nativeElement.querySelector(id);
-      expect(component.keepsMeasurements).toBeTrue();
+      expect(component.keepsMeasurements).toBe(true);
       expect(item('#measure-keep').getAttribute('aria-checked')).toBe('true');
       expect(item('#measure-keep').querySelector('.fa-check')).not.toBeNull();
       expect(item('#measure-snap').nextElementSibling).toBe(item('#measure-keep'));
@@ -156,13 +156,13 @@ describe('ToolbarComponent', () => {
 
       item('#measure-keep').click();
       render();
-      expect(ToolOptions.keepsMeasurements).toBeFalse();
+      expect(ToolOptions.keepsMeasurements).toBe(false);
       expect(item('#measure-keep').getAttribute('aria-checked')).toBe('false');
       expect(item('#measure-keep').querySelector('.fa-check')).toBeNull();
       expect(item('#measure-tool').title).toContain('temporary');
 
       item('#measure-keep').click();
-      expect(ToolOptions.keepsMeasurements).toBeTrue();
+      expect(ToolOptions.keepsMeasurements).toBe(true);
     });
 
     it('take the tool up on the first tap and open its menu on the next, as the app does', () => {
@@ -174,18 +174,18 @@ describe('ToolbarComponent', () => {
       button.click();
       render();
       expect(component.activeTool).toBe(Tool.measure);
-      expect(menuShown()).toBeFalse();
+      expect(menuShown()).toBe(false);
 
       button.click();
       render();
       expect(component.activeTool).toBe(Tool.measure);
-      expect(menuShown()).toBeTrue();
+      expect(menuShown()).toBe(true);
 
       // another tool takes over, its menu closed
       (fixture.nativeElement.querySelector('#area-effect-tool') as HTMLElement).click();
       render();
       expect(component.activeTool).toBe(Tool.areaEffect);
-      expect(menuShown()).toBeFalse();
+      expect(menuShown()).toBe(false);
     });
 
     it('show the shape the area effect tool places on its button', () => {

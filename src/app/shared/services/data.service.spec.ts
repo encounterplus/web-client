@@ -52,7 +52,7 @@ describe('DataService', () => {
     });
 
     it('rejects when no answer comes in time', async () => {
-      await expectAsync(socketRequest(service, WSEventName.deleteMeasurement, { id: 'm1' }, 10)).toBeRejected();
+      await expect(socketRequest(service, WSEventName.deleteMeasurement, { id: 'm1' }, 10)).rejects.toThrow();
     });
 
     it('answers a change with the object the app answered with', async () => {
@@ -67,7 +67,7 @@ describe('DataService', () => {
       const change = service.change(WSEventName.deleteAreaEffect, { id: 'e1' });
       answer(WSEventName.requestFailed, { code: 'notAllowed', message: 'The area effect is locked.' });
       const error = await change.then(() => null, (error) => error);
-      expect(error instanceof RequestError).toBeTrue();
+      expect(error instanceof RequestError).toBe(true);
       expect(error.message).toBe('The area effect is locked.');
       expect(error.code).toBe('notAllowed');
     });

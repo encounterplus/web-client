@@ -17,28 +17,28 @@ describe('handles', () => {
 
         it('show on a draft, without the delete button', async () => {
             const view = await drawn({ draft: true })
-            expect(view.handlesGraphics.visible).toBeTrue()
-            expect(view.handlesGraphics.children[2].visible).toBeFalse()
+            expect(view.handlesGraphics.visible).toBe(true)
+            expect(view.handlesGraphics.children[2].visible).toBe(false)
         })
 
         it('show with the delete button while selected', async () => {
             const view = await drawn({ selected: true })
-            expect(view.handlesGraphics.visible).toBeTrue()
-            expect(view.handlesGraphics.children[2].visible).toBeTrue()
+            expect(view.handlesGraphics.visible).toBe(true)
+            expect(view.handlesGraphics.children[2].visible).toBe(true)
         })
 
         it('stay hidden otherwise', async () => {
             const view = await drawn({})
-            expect(view.handlesGraphics.visible).toBeFalse()
-            expect(view.sizeLabel?.visible).toBeFalse()
+            expect(view.handlesGraphics.visible).toBe(false)
+            expect(view.sizeLabel?.visible).toBe(false)
         })
 
         it('come with the size label, selected or a draft', async () => {
             const selected = await drawn({ selected: true })
-            expect(selected.sizeLabel?.visible).toBeTrue()
+            expect(selected.sizeLabel?.visible).toBe(true)
             expect(selected.sizeLabel?.text).toBe('10 ft')
             const draft = await drawn({ draft: true })
-            expect(draft.sizeLabel?.visible).toBeTrue()
+            expect(draft.sizeLabel?.visible).toBe(true)
         })
 
         it('keep one size label across draws', async () => {
@@ -64,24 +64,24 @@ describe('handles', () => {
             view.selected = true
             await view.draw()
             expect(view.handles.children.length).toBe(3)
-            expect(view.handles.visible).toBeTrue()
-            expect(view.deleteButton.visible).toBeFalse()
+            expect(view.handles.visible).toBe(true)
+            expect(view.deleteButton.visible).toBe(false)
 
             view.draft = false
             view.applySelection()
-            expect(view.deleteButton.visible).toBeTrue()
+            expect(view.deleteButton.visible).toBe(true)
         })
 
         it('are dots in its colour while it is neither selected nor a draft', async () => {
             const view = new MeasurementView(minimalMeasurement({ data: [0, 0, 100, 0] }), grid)
             await view.draw()
-            expect(view.handles.visible).toBeFalse()
-            expect(view.dots.visible).toBeTrue()
+            expect(view.handles.visible).toBe(false)
+            expect(view.dots.visible).toBe(true)
 
             view.selected = true
             view.applySelection()
-            expect(view.handles.visible).toBeTrue()
-            expect(view.dots.visible).toBeFalse()
+            expect(view.handles.visible).toBe(true)
+            expect(view.dots.visible).toBe(false)
         })
 
         it('label every point after the first', async () => {

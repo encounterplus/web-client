@@ -41,6 +41,7 @@ speed-measure-plugin*.json
 npm-debug.log
 yarn-error.log
 testem.log
+/.vitest
 /typings
 
 # System Files

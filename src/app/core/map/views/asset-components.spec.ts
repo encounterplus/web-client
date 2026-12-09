@@ -94,7 +94,7 @@ describe('componentFilters', () => {
         expect(filters.tint).toBe(0xffffff)
         const matrix = filters.matrix
         if (matrix == null) {
-            fail("expected a colour matrix")
+            expect.unreachable("expected a colour matrix")
             return
         }
         // tint halves first, then brightness lifts: 0.8 × 0.5 + 0.2

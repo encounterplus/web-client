@@ -132,7 +132,7 @@ describe('FloatingWindowComponent', () => {
     windows.open({ key: 'a', title: 'Aria', component: NavigatingStub });
     render();
     const content: NavigatingStub = fixture.debugElement.query(debug => debug.componentInstance instanceof NavigatingStub).componentInstance;
-    const back = jasmine.createSpy('back');
+    const back = vi.fn();
     content.ref.back.set(back);
     fixture.detectChanges();
 
@@ -163,7 +163,7 @@ describe('FloatingWindowComponent', () => {
     let content: NavigatingStub;
 
     beforeEach(() => {
-      jasmine.clock().install();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
       windows.close('a');
       localStorage.removeItem('encounterplus.windows');
       windows.open({ key: 'a', title: 'Goblin', component: NavigatingStub, size: { width: 420, height: 600 }, fitsContent: true });
@@ -171,45 +171,45 @@ describe('FloatingWindowComponent', () => {
       content = fixture.debugElement.query(debug => debug.componentInstance instanceof NavigatingStub).componentInstance;
     });
 
-    afterEach(() => jasmine.clock().uninstall());
+    afterEach(() => vi.useRealTimers());
 
     const hidden = () => element.classList.contains('fitting');
 
     it('stays hidden until it has fitted', () => {
-      expect(hidden()).toBeTrue();
+      expect(hidden()).toBe(true);
       expect(getComputedStyle(element).visibility).toBe('hidden');
       content.ref.contentHeight.set(300);
       fixture.detectChanges();
       render();
-      expect(hidden()).toBeFalse();
+      expect(hidden()).toBe(false);
       expect(rect().height).toBe(300 + WINDOW_CHROME);
     });
 
     it('shows a moment after its page loaded when the page tells no height', () => {
       content.ref.contentLoaded.set(true);
       fixture.detectChanges();
-      jasmine.clock().tick(FIT_GRACE - 1);
+      vi.advanceTimersByTime(FIT_GRACE - 1);
       render();
-      expect(hidden()).toBeTrue();
-      jasmine.clock().tick(1);
+      expect(hidden()).toBe(true);
+      vi.advanceTimersByTime(1);
       render();
-      expect(hidden()).toBeFalse();
+      expect(hidden()).toBe(false);
       expect(rect().height).toBe(600);
     });
 
     it('shows after a while at most, loaded or not', () => {
-      jasmine.clock().tick(FIT_WAIT - 1);
+      vi.advanceTimersByTime(FIT_WAIT - 1);
       render();
-      expect(hidden()).toBeTrue();
-      jasmine.clock().tick(1);
+      expect(hidden()).toBe(true);
+      vi.advanceTimersByTime(1);
       render();
-      expect(hidden()).toBeFalse();
+      expect(hidden()).toBe(false);
     });
 
     it('is never hidden where it fills the page', () => {
       windows.viewportChanged(390, 844);
       render();
-      expect(hidden()).toBeFalse();
+      expect(hidden()).toBe(false);
     });
   });
 
@@ -226,7 +226,7 @@ describe('FloatingWindowComponent', () => {
 
   it('closes from its close button', () => {
     element.querySelector<HTMLButtonElement>('.btn-close')!.click();
-    expect(windows.isOpen('a')).toBeFalse();
+    expect(windows.isOpen('a')).toBe(false);
   });
 
   describe('double tap', () => {
@@ -234,7 +234,7 @@ describe('FloatingWindowComponent', () => {
 
     beforeEach(() => {
       now = 1_000_000;
-      spyOn(Date, 'now').and.callFake(() => now);
+      vi.spyOn(Date, 'now').mockImplementation(() => now);
     });
 
     function tapTitle(x = 200, y = 110) {
@@ -248,7 +248,7 @@ describe('FloatingWindowComponent', () => {
       tapTitle();
       now += 200;
       tapTitle();
-      expect(windows.windows()[0].maximized).toBeTrue();
+      expect(windows.windows()[0].maximized).toBe(true);
       expect(element.classList).toContain('maximized');
       expect(element.style.left).toBe('');
       expect(element.querySelector('.resize-se')).toBeNull();
@@ -257,7 +257,7 @@ describe('FloatingWindowComponent', () => {
       tapTitle();
       now += 200;
       tapTitle();
-      expect(windows.windows()[0].maximized).toBeFalse();
+      expect(windows.windows()[0].maximized).toBe(false);
       expect(rect().width).toBe(720);
       expect(element.style.width).toBe('720px');
     });
@@ -282,7 +282,7 @@ describe('FloatingWindowComponent', () => {
       windows.toggleMaximized('a');
       render();
       drag(element.querySelector('.title-bar')!, 80, 80);
-      expect(windows.windows()[0].maximized).toBeTrue();
+      expect(windows.windows()[0].maximized).toBe(true);
       expect(rect()).toEqual({ x: 100, y: 100, width: 400, height: 300 });
     });
   });

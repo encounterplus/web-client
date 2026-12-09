@@ -47,9 +47,9 @@ function dataServiceStub() {
     events$: new Subject<WSEvent>(),
     connectionStatus$: new Subject<boolean>(),
     showEntityEmitter: new EventEmitter<Token>(),
-    connect: jasmine.createSpy('connect'),
-    send: jasmine.createSpy('send'),
-    getData: jasmine.createSpy('getData').and.returnValue(EMPTY)
+    connect: vi.fn(),
+    send: vi.fn(),
+    getData: vi.fn().mockReturnValue(EMPTY)
   };
 }
 
@@ -168,7 +168,7 @@ describe('AppComponent websocket events', () => {
 
     it("merges into the token's copy and redraws its status effects", () => {
       const view = tokenViewStub(minimalToken({ id: "t1", combatant: minimalCombatant({ id: "a", name: "Goblin" }) }));
-      container.tokenViewById.and.returnValue(view as any);
+      container.tokenViewById.mockReturnValue(view as any);
       app.state.game.combatants = [minimalCombatant({ id: "a", tokenId: "t1" })];
       send(WSEventName.combatantUpdated, { id: "a", effects: [minimalStatusEffect({ icon: "gi-poison" })] });
       expect(container.tokenViewById).toHaveBeenCalledWith("t1");
@@ -242,7 +242,7 @@ describe('AppComponent websocket events', () => {
 
     it('redraws just the one view when the token is already on screen', () => {
       const view = tokenViewStub();
-      container.tokenViewById.and.returnValue(view as any);
+      container.tokenViewById.mockReturnValue(view as any);
       send(WSEventName.tokenUpdated, minimalToken({ id: "t1" }));
       expect(view.draw).toHaveBeenCalled();
       expect(container.updateTokens).not.toHaveBeenCalled();
@@ -269,7 +269,7 @@ describe('AppComponent websocket events', () => {
 
     it('moves the view it finds', () => {
       const view = tokenViewStub(minimalToken({ id: "t1" }));
-      container.tokenViewById.and.returnValue(view as any);
+      container.tokenViewById.mockReturnValue(view as any);
       send(WSEventName.tokenMoved, { id: "t1", x: 40, y: 50, state: ControlState.control });
       expect(view.token.x).toBe(40);
       expect(view.token.y).toBe(50);
@@ -304,7 +304,7 @@ describe('AppComponent websocket events', () => {
     // read the event the same way or it never matches and redraws every tile
     it('redraws just the one view when a tile arrives without a layer', () => {
       const view = tileViewStub(MapLayer.object);
-      container.tileViewById.and.returnValue(view as any);
+      container.tileViewById.mockReturnValue(view as any);
       send(WSEventName.tileUpdated, minimalTile({ id: "tile-1" }));
       expect(view.draw).toHaveBeenCalled();
       expect(container.updateTiles).not.toHaveBeenCalled();
@@ -312,7 +312,7 @@ describe('AppComponent websocket events', () => {
 
     it('redraws every tile when the tile moved to another layer', () => {
       const view = tileViewStub(MapLayer.object);
-      container.tileViewById.and.returnValue(view as any);
+      container.tileViewById.mockReturnValue(view as any);
       send(WSEventName.tileUpdated, minimalTile({ id: "tile-1", layer: MapLayer.dm }));
       expect(container.updateTiles).toHaveBeenCalled();
       expect(container.drawTiles).toHaveBeenCalled();
@@ -340,7 +340,7 @@ describe('AppComponent websocket events', () => {
 
     it('stores a marker and redraws its view', () => {
       const view = modelViewStub();
-      container.markerViewById.and.returnValue(view as any);
+      container.markerViewById.mockReturnValue(view as any);
       send(WSEventName.markerUpdated, minimalMarker({ id: "m1" }));
       expect(app.state.map!.markers.map(marker => marker.id)).toEqual(["m1"]);
       expect(view.draw).toHaveBeenCalled();

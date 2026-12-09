@@ -103,7 +103,7 @@ describe('AreaEffectTool', () => {
       tool.begin({ x: 50, y: 50 }, true)
       tool.cancel()
       expect(host.toolLayer.children.length).toBe(1)
-      expect(tool.isDrawing).toBeFalse()
+      expect(tool.isDrawing).toBe(false)
 
       host.answer()
       await ended
@@ -129,7 +129,7 @@ describe('AreaEffectTool', () => {
 
     it('resizes the selected effect by its far end with the move tool, sending only what changed', async () => {
       tool.selectObject('mine')
-      expect(tool.beginOnSelected({ x: 150, y: 100 })).toBeTrue()
+      expect(tool.beginOnSelected({ x: 150, y: 100 })).toBe(true)
       expect(host.shown).toEqual({ selectedId: 'mine', editingId: 'mine' })
       const ended = tool.end({ x: 200, y: 100 }, false)
       expect(host.sent).toEqual([{ name: WSEventName.updateAreaEffect, data: { id: 'mine', length: 100, radius: 100 } }])

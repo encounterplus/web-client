@@ -62,8 +62,8 @@ describe('CharacterBarComponent', () => {
   it('dims a character with no sheet to open, which opens nothing', () => {
     session.session.set(player);
     const [aria, bram] = portraits();
-    expect(aria.disabled).toBeFalse();
-    expect(bram.disabled).toBeTrue();
+    expect(aria.disabled).toBe(false);
+    expect(bram.disabled).toBe(true);
     fixture.componentInstance.toggle(fixture.componentInstance.characters[1]);
     expect(windows.windows().length).toBe(0);
   });
@@ -90,7 +90,7 @@ describe('CharacterBarComponent', () => {
     expect(windows.windows().length).toBe(2);
 
     portraits()[0].click();
-    expect(windows.isOpen('character:a')).toBeFalse();
+    expect(windows.isOpen('character:a')).toBe(false);
     expect(portraits()[0].classList).not.toContain('open');
   });
 });

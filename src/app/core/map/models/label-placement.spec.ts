@@ -7,24 +7,24 @@ describe('label placement', () => {
     describe('a segment against a box', () => {
 
         it('crosses it when it passes through or ends inside', () => {
-            expect(segmentIntersectsBox({ x: -10, y: 25 }, { x: 110, y: 25 }, box)).toBeTrue()
-            expect(segmentIntersectsBox({ x: 50, y: -10 }, { x: 50, y: 10 }, box)).toBeTrue()
-            expect(segmentIntersectsBox({ x: 10, y: 10 }, { x: 20, y: 20 }, box)).toBeTrue()
-            expect(segmentIntersectsBox({ x: -50, y: 100 }, { x: 50, y: 0 }, box)).toBeTrue()
+            expect(segmentIntersectsBox({ x: -10, y: 25 }, { x: 110, y: 25 }, box)).toBe(true)
+            expect(segmentIntersectsBox({ x: 50, y: -10 }, { x: 50, y: 10 }, box)).toBe(true)
+            expect(segmentIntersectsBox({ x: 10, y: 10 }, { x: 20, y: 20 }, box)).toBe(true)
+            expect(segmentIntersectsBox({ x: -50, y: 100 }, { x: 50, y: 0 }, box)).toBe(true)
         })
 
         it('misses it when it passes by, parallel or slanted', () => {
-            expect(segmentIntersectsBox({ x: -10, y: 60 }, { x: 110, y: 60 }, box)).toBeFalse()
-            expect(segmentIntersectsBox({ x: 120, y: -10 }, { x: 120, y: 60 }, box)).toBeFalse()
-            expect(segmentIntersectsBox({ x: -60, y: 100 }, { x: -10, y: 40 }, box)).toBeFalse()
+            expect(segmentIntersectsBox({ x: -10, y: 60 }, { x: 110, y: 60 }, box)).toBe(false)
+            expect(segmentIntersectsBox({ x: 120, y: -10 }, { x: 120, y: 60 }, box)).toBe(false)
+            expect(segmentIntersectsBox({ x: -60, y: 100 }, { x: -10, y: 40 }, box)).toBe(false)
             // pointing at it, stopping short
-            expect(segmentIntersectsBox({ x: -50, y: 25 }, { x: -1, y: 25 }, box)).toBeFalse()
+            expect(segmentIntersectsBox({ x: -50, y: 25 }, { x: -1, y: 25 }, box)).toBe(false)
         })
     })
 
     it('tells overlapping boxes', () => {
-        expect(boxesOverlap(box, { minX: 90, minY: 40, maxX: 120, maxY: 60 })).toBeTrue()
-        expect(boxesOverlap(box, { minX: 100, minY: 0, maxX: 120, maxY: 50 })).toBeFalse()
+        expect(boxesOverlap(box, { minX: 90, minY: 40, maxX: 120, maxY: 60 })).toBe(true)
+        expect(boxesOverlap(box, { minX: 100, minY: 0, maxX: 120, maxY: 50 })).toBe(false)
     })
 
     describe('placing a label', () => {
@@ -43,14 +43,14 @@ describe('label placement', () => {
             const placed = placeLabel({ x: 100, y: 0 }, { x: 1, y: 0 }, halfWidth, halfHeight, gap, padding, segments, [])
             expect(placed.center.x).toBeLessThan(170)
             for (const [a, b] of segments) {
-                expect(segmentIntersectsBox(a, b, placed.box)).toBeFalse()
+                expect(segmentIntersectsBox(a, b, placed.box)).toBe(false)
             }
         })
 
         it('turns away from a label placed before it', () => {
             const first = placeLabel({ x: 100, y: 0 }, { x: 1, y: 0 }, halfWidth, halfHeight, gap, padding, [], [])
             const second = placeLabel({ x: 100, y: 0 }, { x: 1, y: 0 }, halfWidth, halfHeight, gap, padding, [], [first.box])
-            expect(boxesOverlap(first.box, second.box)).toBeFalse()
+            expect(boxesOverlap(first.box, second.box)).toBe(false)
         })
 
         it('keeps the preferred direction when none is clear', () => {

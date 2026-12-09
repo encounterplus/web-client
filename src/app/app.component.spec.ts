@@ -24,9 +24,9 @@ function dataServiceStub() {
     // never emits, so neither the connected nor the disconnected branch runs
     connectionStatus$: new Subject<boolean>(),
     showEntityEmitter: new EventEmitter<Token>(),
-    connect: jasmine.createSpy('connect'),
-    send: jasmine.createSpy('send'),
-    getData: jasmine.createSpy('getData').and.returnValue(EMPTY)
+    connect: vi.fn(),
+    send: vi.fn(),
+    getData: vi.fn().mockReturnValue(EMPTY)
   };
 }
 
@@ -123,7 +123,7 @@ describe('AppComponent', () => {
       app.showEntityAction(goblin);
       expect(windows.windows().length).toBe(0);
       app.showEntityAction(aria);
-      expect(windows.isOpen('character:aria')).toBeTrue();
+      expect(windows.isOpen('character:aria')).toBe(true);
     });
 
     it('opens a player\'s own character\'s sheet rather than its stat block, the window the character bar opens', () => {
@@ -169,14 +169,14 @@ describe('AppComponent', () => {
       windows.open(sheet);
 
       signIn({ ...player, permissions: ['read'] });
-      expect(windows.isOpen('character:aria')).toBeTrue();
+      expect(windows.isOpen('character:aria')).toBe(true);
 
       signIn({ ...player, characters: [{ ...player.characters[0], url: '/sheet/aria-2' }] });
-      expect(windows.isOpen('character:aria')).toBeFalse();
+      expect(windows.isOpen('character:aria')).toBe(false);
 
       windows.open(characterWindow({ id: 'aria', name: 'Aria', initial: 'A', url: 'http://localhost/sheet/aria-2' }));
       signIn({ ...player, characters: [] });
-      expect(windows.isOpen('character:aria')).toBeFalse();
+      expect(windows.isOpen('character:aria')).toBe(false);
     });
   });
 });

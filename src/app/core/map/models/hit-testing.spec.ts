@@ -42,29 +42,29 @@ describe('hit testing', () => {
         const at = (shape: AreaEffectShape, values = {}) => minimalAreaEffect({ shape, x: 0, y: 0, length: 100, radius: 100, width: 20, angle: 0, ...values })
 
         it('a sphere is its radius around the origin', () => {
-            expect(insideAreaEffect(at(AreaEffectShape.sphere), { x: -70, y: 70 })).toBeTrue()
-            expect(insideAreaEffect(at(AreaEffectShape.sphere), { x: -80, y: 80 })).toBeFalse()
+            expect(insideAreaEffect(at(AreaEffectShape.sphere), { x: -70, y: 70 })).toBe(true)
+            expect(insideAreaEffect(at(AreaEffectShape.sphere), { x: -80, y: 80 })).toBe(false)
         })
 
         it('a cone opens 53° along its angle', () => {
             const cone = at(AreaEffectShape.cone, { angle: Math.PI / 2 })
-            expect(insideAreaEffect(cone, { x: 0, y: 90 })).toBeTrue()
-            expect(insideAreaEffect(cone, { x: 40, y: 85 })).toBeTrue()
-            expect(insideAreaEffect(cone, { x: 60, y: 60 })).toBeFalse()
-            expect(insideAreaEffect(cone, { x: 0, y: -50 })).toBeFalse()
+            expect(insideAreaEffect(cone, { x: 0, y: 90 })).toBe(true)
+            expect(insideAreaEffect(cone, { x: 40, y: 85 })).toBe(true)
+            expect(insideAreaEffect(cone, { x: 60, y: 60 })).toBe(false)
+            expect(insideAreaEffect(cone, { x: 0, y: -50 })).toBe(false)
         })
 
         it('a line runs forward, its width across', () => {
-            expect(insideAreaEffect(at(AreaEffectShape.line), { x: 90, y: 9 })).toBeTrue()
-            expect(insideAreaEffect(at(AreaEffectShape.line), { x: 90, y: 11 })).toBeFalse()
-            expect(insideAreaEffect(at(AreaEffectShape.line), { x: -5, y: 0 })).toBeFalse()
+            expect(insideAreaEffect(at(AreaEffectShape.line), { x: 90, y: 9 })).toBe(true)
+            expect(insideAreaEffect(at(AreaEffectShape.line), { x: 90, y: 11 })).toBe(false)
+            expect(insideAreaEffect(at(AreaEffectShape.line), { x: -5, y: 0 })).toBe(false)
         })
 
         it('a cube runs forward from a face; a square reaches its length each way', () => {
-            expect(insideAreaEffect(at(AreaEffectShape.cube), { x: 90, y: 45 })).toBeTrue()
-            expect(insideAreaEffect(at(AreaEffectShape.cube), { x: -10, y: 0 })).toBeFalse()
-            expect(insideAreaEffect(at(AreaEffectShape.square), { x: -90, y: 90 })).toBeTrue()
-            expect(insideAreaEffect(at(AreaEffectShape.square), { x: -110, y: 0 })).toBeFalse()
+            expect(insideAreaEffect(at(AreaEffectShape.cube), { x: 90, y: 45 })).toBe(true)
+            expect(insideAreaEffect(at(AreaEffectShape.cube), { x: -10, y: 0 })).toBe(false)
+            expect(insideAreaEffect(at(AreaEffectShape.square), { x: -90, y: 90 })).toBe(true)
+            expect(insideAreaEffect(at(AreaEffectShape.square), { x: -110, y: 0 })).toBe(false)
         })
     })
 
@@ -101,8 +101,8 @@ describe('hit testing', () => {
                 const button = areaEffectDeleteButton(effect, 1)
                 const radius = deleteButtonRadius(1)
                 const box = { minX: button.x - radius, minY: button.y - radius, maxX: button.x + radius, maxY: button.y + radius }
-                expect(insideAreaEffect(effect, button)).toBeFalse()
-                expect(areaEffectOutline(effect).some(([a, b]) => segmentIntersectsBox(a, b, box))).toBeFalse()
+                expect(insideAreaEffect(effect, button)).toBe(false)
+                expect(areaEffectOutline(effect).some(([a, b]) => segmentIntersectsBox(a, b, box))).toBe(false)
                 // nearer the far end than the point of origin, where the token usually is
                 const end = areaEffectEnd(effect)
                 expect(Math.hypot(button.x - end.x, button.y - end.y)).toBeLessThan(Math.hypot(button.x - effect.x, button.y - effect.y))

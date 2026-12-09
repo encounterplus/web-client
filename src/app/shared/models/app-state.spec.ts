@@ -101,12 +101,12 @@ describe('token control', () => {
 
     it('gives a player their characters\' tokens and those the GM gave them or everyone', () => {
         const state = playerState()
-        expect(state.controls(hero)).toBeTrue()
-        expect(state.controls(rogue)).toBeFalse()
-        expect(state.controls(wolf)).toBeTrue()
-        expect(state.controls(cart)).toBeTrue()
+        expect(state.controls(hero)).toBe(true)
+        expect(state.controls(rogue)).toBe(false)
+        expect(state.controls(wolf)).toBe(true)
+        expect(state.controls(cart)).toBe(true)
         // the GM's choice replaces the character's player
-        expect(state.controls(borrowed)).toBeFalse()
+        expect(state.controls(borrowed)).toBe(false)
         expect(state.ownTokens.map(token => token.id)).toEqual(["hero-token", "wolf-token", "cart-token"])
     })
 
@@ -134,25 +134,25 @@ describe('mayShowEntity', () => {
     it('lets the GM open any token\'s entity', () => {
         const state = new AppState()
         state.isGM = true
-        expect(state.mayShowEntity(goblin)).toBeTrue()
+        expect(state.mayShowEntity(goblin)).toBe(true)
     })
 
     it('lets a player open only the entity of a token they control', () => {
         const state = new AppState()
         state.tokenControl = { playerId: 'p1', characterIds: ['aria'] }
-        expect(state.mayShowEntity(aria)).toBeTrue()
-        expect(state.mayShowEntity(goblin)).toBeFalse()
-        expect(state.mayShowEntity({ ...goblin, controlledBy: 'p1' })).toBeTrue()
+        expect(state.mayShowEntity(aria)).toBe(true)
+        expect(state.mayShowEntity(goblin)).toBe(false)
+        expect(state.mayShowEntity({ ...goblin, controlledBy: 'p1' })).toBe(true)
     })
 
     it('lets a guest open none', () => {
-        expect(new AppState().mayShowEntity(aria)).toBeFalse()
+        expect(new AppState().mayShowEntity(aria)).toBe(false)
     })
 
     it('opens nothing for a token without an entity', () => {
         const state = new AppState()
         state.isGM = true
-        expect(state.mayShowEntity(minimalToken())).toBeFalse()
+        expect(state.mayShowEntity(minimalToken())).toBe(false)
     })
 })
 
@@ -197,59 +197,59 @@ describe('changing measurements and area effects', () => {
 
     it('gives a player only the measurements they drew', () => {
         const state = player()
-        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p1" }))).toBeTrue()
-        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p2" }))).toBeFalse()
+        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p1" }))).toBe(true)
+        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p2" }))).toBe(false)
         // the GM's
-        expect(state.mayChangeMeasurement(minimalMeasurement())).toBeFalse()
+        expect(state.mayChangeMeasurement(minimalMeasurement())).toBe(false)
     })
 
     it('gives the GM every measurement and area effect, locked ones too', () => {
         const state = gm()
-        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p2" }))).toBeTrue()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ locked: true }))).toBeTrue()
+        expect(state.mayChangeMeasurement(minimalMeasurement({ createdBy: "p2" }))).toBe(true)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ locked: true }))).toBe(true)
     })
 
     it('gives nobody anything while the map is not interactive', () => {
-        expect(player(ScreenInteraction.none).mayChangeMeasurement(minimalMeasurement({ createdBy: "p1" }))).toBeFalse()
-        expect(player(ScreenInteraction.none).mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1" }))).toBeFalse()
-        expect(gm(ScreenInteraction.none).mayChangeMeasurement(minimalMeasurement())).toBeFalse()
+        expect(player(ScreenInteraction.none).mayChangeMeasurement(minimalMeasurement({ createdBy: "p1" }))).toBe(false)
+        expect(player(ScreenInteraction.none).mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1" }))).toBe(false)
+        expect(gm(ScreenInteraction.none).mayChangeMeasurement(minimalMeasurement())).toBe(false)
     })
 
     it('gives a guest nothing, even one placed by nobody', () => {
         const state = new AppState()
         state.screen = minimalScreen({ interaction: ScreenInteraction.all })
-        expect(state.mayChangeMeasurement(minimalMeasurement())).toBeFalse()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect())).toBeFalse()
+        expect(state.mayChangeMeasurement(minimalMeasurement())).toBe(false)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect())).toBe(false)
     })
 
     it('gives a player the area effects they placed, unless locked', () => {
         const state = player()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1" }))).toBeTrue()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1", locked: true }))).toBeFalse()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p2" }))).toBeFalse()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect())).toBeFalse()
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1" }))).toBe(true)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p1", locked: true }))).toBe(false)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ createdBy: "p2" }))).toBe(false)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect())).toBe(false)
     })
 
     it('gives a player the area effects coming from a token they control', () => {
         const state = player()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "own" }))).toBeTrue()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "given" }))).toBeTrue()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "goblin" }))).toBeFalse()
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "own", locked: true }))).toBeFalse()
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "own" }))).toBe(true)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "given" }))).toBe(true)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "goblin" }))).toBe(false)
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "own", locked: true }))).toBe(false)
         // a token no longer on the map gives nothing
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "gone" }))).toBeFalse()
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "gone" }))).toBe(false)
     })
 
     it('gives a player effects from any token, hostile ones too, with every interaction allowed', () => {
         const state = player(ScreenInteraction.all)
-        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "goblin" }))).toBeTrue()
-        expect(state.maySource(minimalToken({ id: "goblin", entityId: "goblin" }))).toBeTrue()
+        expect(state.mayChangeAreaEffect(minimalAreaEffect({ source: "goblin" }))).toBe(true)
+        expect(state.maySource(minimalToken({ id: "goblin", entityId: "goblin" }))).toBe(true)
     })
 
     it('lets a player name as source only a token they control', () => {
         const state = player()
-        expect(state.maySource(minimalToken({ id: "own", entityId: "hero" }))).toBeTrue()
-        expect(state.maySource(minimalToken({ id: "goblin", entityId: "goblin" }))).toBeFalse()
-        expect(gm().maySource(minimalToken({ id: "goblin" }))).toBeTrue()
+        expect(state.maySource(minimalToken({ id: "own", entityId: "hero" }))).toBe(true)
+        expect(state.maySource(minimalToken({ id: "goblin", entityId: "goblin" }))).toBe(false)
+        expect(gm().maySource(minimalToken({ id: "goblin" }))).toBe(true)
     })
 })

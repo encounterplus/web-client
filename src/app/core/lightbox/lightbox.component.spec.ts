@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { firstValueFrom } from 'rxjs';
 import { LightboxComponent } from './lightbox.component';
 import { LightboxService } from './lightbox.service';
 
@@ -24,26 +25,26 @@ describe('LightboxComponent', () => {
   });
 
   it('should close lightbox on backdrop click', () => {
-    spyOn(service, 'close');
+    vi.spyOn(service, 'close').mockImplementation(() => {});
     component.onBackdropClick();
     expect(service.close).toHaveBeenCalled();
   });
 
   it('should close lightbox on close button click', () => {
-    spyOn(service, 'close');
+    vi.spyOn(service, 'close').mockImplementation(() => {});
     component.onCloseButtonClick();
     expect(service.close).toHaveBeenCalled();
   });
 
   it('should close lightbox on Escape key press', () => {
-    spyOn(service, 'close');
+    vi.spyOn(service, 'close').mockImplementation(() => {});
     const event = new KeyboardEvent('keydown', { key: 'Escape' });
     component.onKeyDown(event);
     expect(service.close).toHaveBeenCalled();
   });
 
   it('should not close lightbox for other keys', () => {
-    spyOn(service, 'close');
+    vi.spyOn(service, 'close').mockImplementation(() => {});
     const event = new KeyboardEvent('keydown', { key: 'Enter' });
     component.onKeyDown(event);
     expect(service.close).not.toHaveBeenCalled();
@@ -51,17 +52,15 @@ describe('LightboxComponent', () => {
 
   it('should stop propagation when image is clicked', () => {
     const event = new MouseEvent('click');
-    spyOn(event, 'stopPropagation');
+    vi.spyOn(event, 'stopPropagation').mockImplementation(() => {});
     component.onImageClick(event as any);
     expect(event.stopPropagation).toHaveBeenCalled();
   });
 
-  it('should subscribe to lightbox state', (done) => {
+  it('should subscribe to lightbox state', async () => {
     service.open('test-image.jpg', 'Test');
-    component.lightboxState$.subscribe(state => {
-      expect(state.isOpen).toBe(true);
-      expect(state.imageUrl).toBe('test-image.jpg');
-      done();
-    });
+    const state = await firstValueFrom(component.lightboxState$);
+    expect(state.isOpen).toBe(true);
+    expect(state.imageUrl).toBe('test-image.jpg');
   });
 });

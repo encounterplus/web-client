@@ -12,11 +12,11 @@ A browser client for the [Encounter+](https://encounter.plus) virtual tabletop a
 |---|---|
 | Angular (CLI, core, build) | 22.1 |
 | TypeScript | 6.0 |
-| PixiJS | 8.21 |
+| PixiJS | 8.23 |
 | pixi-viewport | 6.0 |
 | RxJS | 7.8 |
 | Bootstrap / ng-bootstrap | 5.3 / 21 |
-| Tests | Karma 6 + Jasmine 5 |
+| Tests | Vitest 5 (browser mode, Playwright Chromium) |
 
 The app is **zoneless**: it uses `provideZonelessChangeDetection()`, loads no `zone.js`, and relies on signals for reactive UI state. It builds with the `application` builder (esbuild). Components are declared in `AppModule` (`standalone: false`).
 
@@ -132,8 +132,10 @@ To rebuild an existing release, run the Release workflow manually with its tag. 
 ## Tests
 
 ```
-npm test               # Karma in watch mode
+npm test               # Vitest in watch mode
 npm run test:ci        # single run
 ```
+
+Specs run in headless Chromium through Playwright, with a 1280×800 viewport (`angular.json` → `test`). On a new machine, download that browser once with `npx playwright install chromium`. `vitest-base.config.mts` holds the Vitest settings the builder merges in.
 
 Specs sit next to the code they cover (`*.spec.ts`). `core/map/testing/` and `shared/models/testing/` hold stubs and fixtures.

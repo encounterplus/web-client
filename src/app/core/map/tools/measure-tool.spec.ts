@@ -97,7 +97,7 @@ describe('MeasureTool', () => {
       tool.begin({ x: 50, y: 50 }, false)
       tool.cancel()
       expect(host.toolLayer.children.length).toBe(1)
-      expect(tool.isDrawing).toBeFalse()
+      expect(tool.isDrawing).toBe(false)
 
       host.answer()
       await ended
@@ -109,7 +109,7 @@ describe('MeasureTool', () => {
       tool.begin({ x: 0, y: 0 }, false)
       tool.move({ x: 200, y: 0 }, false)
       expect(host.toolLayer.children.length).toBe(1)
-      expect(tool.isDrawing).toBeTrue()
+      expect(tool.isDrawing).toBe(true)
 
       await tool.end({ x: 300, y: 0 }, false)
       expect(host.sent).toEqual([])
@@ -118,7 +118,7 @@ describe('MeasureTool', () => {
       expect(host.errors).toEqual([])
       // nothing waits for an answer: the next drag starts at once
       tool.begin({ x: 0, y: 50 }, false)
-      expect(tool.isDrawing).toBeTrue()
+      expect(tool.isDrawing).toBe(true)
     })
 
     it('cancels a draft being drawn', () => {
@@ -126,7 +126,7 @@ describe('MeasureTool', () => {
       tool.move({ x: 100, y: 0 }, false)
       tool.cancel()
       expect(host.toolLayer.children.length).toBe(0)
-      expect(tool.isDrawing).toBeFalse()
+      expect(tool.isDrawing).toBe(false)
     })
   })
 
@@ -204,7 +204,7 @@ describe('MeasureTool', () => {
     it('still changes a selected kept measurement with the move tool, when not keeping', () => {
       ToolOptions.keepsMeasurements = false
       tool.selectObject('mine')
-      expect(tool.beginOnSelected({ x: 300, y: 100 })).toBeTrue()
+      expect(tool.beginOnSelected({ x: 300, y: 100 })).toBe(true)
       tool.end({ x: 300, y: 200 }, false)
       expect(host.sent[0].name).toBe(WSEventName.updateMeasurement)
     })
@@ -228,15 +228,15 @@ describe('MeasureTool', () => {
       })
 
       it('takes a press only on the selected measurement, so anything else pans', () => {
-        expect(tool.beginOnSelected({ x: 200, y: 100 })).toBeFalse()
+        expect(tool.beginOnSelected({ x: 200, y: 100 })).toBe(false)
         tool.selectObject('mine')
-        expect(tool.beginOnSelected({ x: 200, y: 160 })).toBeFalse()
-        expect(tool.isDrawing).toBeFalse()
+        expect(tool.beginOnSelected({ x: 200, y: 160 })).toBe(false)
+        expect(tool.isDrawing).toBe(false)
       })
 
       it('drags the selected measurement, placing nothing new', () => {
         tool.selectObject('mine')
-        expect(tool.beginOnSelected({ x: 300, y: 100 })).toBeTrue()
+        expect(tool.beginOnSelected({ x: 300, y: 100 })).toBe(true)
         tool.end({ x: 300, y: 150 }, false)
         expect(host.sent).toEqual([{ name: WSEventName.updateMeasurement, data: { id: 'mine', data: [100, 100, 300, 150] } }])
       })
@@ -244,7 +244,7 @@ describe('MeasureTool', () => {
       it('moves only the point dragged between the ends', () => {
         host.state.map!.measurements[0] = minimalMeasurement({ id: 'mine', createdBy: 'p1', data: [100, 100, 300, 100, 300, 300] })
         tool.selectObject('mine')
-        expect(tool.beginOnSelected({ x: 300, y: 100 })).toBeTrue()
+        expect(tool.beginOnSelected({ x: 300, y: 100 })).toBe(true)
         tool.end({ x: 250, y: 150 }, false)
         expect(host.sent[0].data).toEqual({ id: 'mine', data: [100, 100, 250, 150, 300, 300] })
       })
@@ -265,14 +265,14 @@ describe('MeasureTool', () => {
 
       it('deletes the selected measurement by its delete button', () => {
         tool.selectObject('mine')
-        expect(tool.beginOnSelected(measurementDeleteButton(own(), host.zoom))).toBeTrue()
+        expect(tool.beginOnSelected(measurementDeleteButton(own(), host.zoom))).toBe(true)
         expect(host.sent[0].name).toBe(WSEventName.deleteMeasurement)
       })
 
       it("never selects someone else's measurement", () => {
         tool.selectObject('theirs')
         expect(tool.selectedId).toBeUndefined()
-        expect(tool.beginOnSelected({ x: 200, y: 200 })).toBeFalse()
+        expect(tool.beginOnSelected({ x: 200, y: 200 })).toBe(false)
       })
     })
 

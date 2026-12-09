@@ -35,7 +35,7 @@ describe('FloatingWindowService', () => {
 
   it('opens at the size it asks for the first time, within the page', () => {
     service.open({ key: 'narrow', title: 'Goblin', component: ContentStub, size: { width: 420, height: 600 } });
-    expect(service.windows()[0]).toEqual(jasmine.objectContaining({ x: 390, y: 100, width: 420, height: 600 }));
+    expect(service.windows()[0]).toEqual(expect.objectContaining({ x: 390, y: 100, width: 420, height: 600 }));
 
     service.viewportChanged(390, 844);
     service.open({ key: 'phone', title: 'Goblin', component: ContentStub, size: { width: 420, height: 600 } });
@@ -47,7 +47,7 @@ describe('FloatingWindowService', () => {
     service.move('narrow', { x: 10, y: 20, width: 500, height: 300 });
     service.close('narrow');
     service.open({ key: 'narrow', title: 'Goblin', component: ContentStub, size: { width: 420, height: 600 } });
-    expect(service.windows()[0]).toEqual(jasmine.objectContaining({ x: 10, y: 20, width: 500, height: 300 }));
+    expect(service.windows()[0]).toEqual(expect.objectContaining({ x: 10, y: 20, width: 500, height: 300 }));
   });
 
   describe('fitting its content', () => {
@@ -58,9 +58,9 @@ describe('FloatingWindowService', () => {
 
     it('fits its height to its page\'s content once, staying centred where it was', () => {
       const win = openFitting();
-      expect(win()).toEqual(jasmine.objectContaining({ y: 100, height: 600 }));
+      expect(win()).toEqual(expect.objectContaining({ y: 100, height: 600 }));
       service.fitContent('goblin', 265.4);
-      expect(win()).toEqual(jasmine.objectContaining({ x: 390, y: 250, width: 420, height: 266 + WINDOW_CHROME }));
+      expect(win()).toEqual(expect.objectContaining({ x: 390, y: 250, width: 420, height: 266 + WINDOW_CHROME }));
       expect(win().size).toEqual({ width: 420, height: 266 + WINDOW_CHROME });
 
       // once: a later height changes nothing
@@ -101,7 +101,7 @@ describe('FloatingWindowService', () => {
     it('stops waiting at the height it has, when its page tells none', () => {
       const win = openFitting();
       service.stopFitting('goblin');
-      expect(win().fitsContent).toBeFalse();
+      expect(win().fitsContent).toBe(false);
       service.fitContent('goblin', 300);
       expect(win().height).toBe(600);
       expect(() => service.stopFitting('nothing')).not.toThrow();
@@ -154,7 +154,7 @@ describe('FloatingWindowService', () => {
     open('character:2');
     open('entity:/monster/goblin');
     service.close('character:1');
-    expect(service.isOpen('character:1')).toBeFalse();
+    expect(service.isOpen('character:1')).toBe(false);
     service.closeWhere(win => win.key.startsWith('character:'));
     expect(service.windows().map(win => win.key)).toEqual(['entity:/monster/goblin']);
     expect(service.front()).toBe('entity:/monster/goblin');
@@ -169,7 +169,7 @@ describe('FloatingWindowService', () => {
     service.move('a', { x: 10, y: 20, width: 400, height: 300 });
     service.close('a');
     open('a');
-    expect(service.windows()[0]).toEqual(jasmine.objectContaining({ x: 10, y: 20, width: 400, height: 300 }));
+    expect(service.windows()[0]).toEqual(expect.objectContaining({ x: 10, y: 20, width: 400, height: 300 }));
   });
 
   it('opens in the default place when what it remembers is not a place', () => {
@@ -208,10 +208,10 @@ describe('FloatingWindowService', () => {
     service.move('goblin', { x: 10, y: 20, width: 500, height: 300 });
 
     service.toggleMaximized('goblin');
-    expect(service.windows()[0].maximized).toBeTrue();
+    expect(service.windows()[0].maximized).toBe(true);
 
     service.toggleMaximized('goblin');
-    expect(service.windows()[0]).toEqual(jasmine.objectContaining({ x: 390, y: 100, width: 420, height: 600, maximized: false }));
+    expect(service.windows()[0]).toEqual(expect.objectContaining({ x: 390, y: 100, width: 420, height: 600, maximized: false }));
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)['goblin']).toBeUndefined();
   });
 
@@ -220,13 +220,13 @@ describe('FloatingWindowService', () => {
     open('b');
     service.toggleMaximized('a');
     service.focus('a');
-    expect(service.windows()[0].maximized).toBeTrue();
+    expect(service.windows()[0].maximized).toBe(true);
   });
 
   it('fills a phone\'s page with windows', () => {
-    expect(service.compact()).toBeFalse();
+    expect(service.compact()).toBe(false);
     service.viewportChanged(390, 844);
-    expect(service.compact()).toBeTrue();
+    expect(service.compact()).toBe(true);
   });
 });
 

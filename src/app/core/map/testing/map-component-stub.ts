@@ -7,7 +7,7 @@
  * spy: the spec asserts which layers a given event redrew rather than what the pixels became.
  *
  * View lookups return null by default, the way an empty map behaves. A spec that wants the
- * "view already on screen" branch overrides one with `.and.returnValue(tokenViewStub())`.
+ * "view already on screen" branch overrides one with `.mockReturnValue(tokenViewStub())`.
  */
 
 import { minimalToken } from 'src/app/shared/models/testing/fixtures'
@@ -16,11 +16,11 @@ import { MapLayer } from 'src/app/shared/models/map'
 
 export function layerStub() {
     return {
-        update: jasmine.createSpy('update'),
-        draw: jasmine.createSpy('draw'),
-        updateFogFromData: jasmine.createSpy('updateFogFromData'),
-        drawFocus: jasmine.createSpy('drawFocus'),
-        drawPointer: jasmine.createSpy('drawPointer'),
+        update: vi.fn(),
+        draw: vi.fn(),
+        updateFogFromData: vi.fn(),
+        drawFocus: vi.fn(),
+        drawPointer: vi.fn(),
     }
 }
 
@@ -30,12 +30,12 @@ export function tokenViewStub(token: Token = minimalToken()) {
         controlled: false,
         dragging: false,
         blocked: false,
-        draw: jasmine.createSpy('draw'),
-        update: jasmine.createSpy('update'),
-        updateTint: jasmine.createSpy('updateTint'),
-        drawPath: jasmine.createSpy('drawPath'),
-        updateElevation: jasmine.createSpy('updateElevation'),
-        updateEffects: jasmine.createSpy('updateEffects'),
+        draw: vi.fn(),
+        update: vi.fn(),
+        updateTint: vi.fn(),
+        drawPath: vi.fn(),
+        updateElevation: vi.fn(),
+        updateEffects: vi.fn(),
     }
 }
 
@@ -43,7 +43,7 @@ export function tileViewStub(mapLayer: MapLayer = MapLayer.object) {
     return {
         mapLayer,
         tile: null as any,
-        draw: jasmine.createSpy('draw'),
+        draw: vi.fn(),
     }
 }
 
@@ -54,8 +54,8 @@ export function modelViewStub() {
         areaEffect: null as any,
         measurement: null as any,
         trackedObject: null as any,
-        draw: jasmine.createSpy('draw'),
-        update: jasmine.createSpy('update'),
+        draw: vi.fn(),
+        update: vi.fn(),
     }
 }
 
@@ -73,22 +73,22 @@ export function mapContainerStub() {
         areaEffectsLayer: layerStub(),
         measurementsLayer: layerStub(),
 
-        update: jasmine.createSpy('update'),
-        draw: jasmine.createSpy('draw'),
-        updateInteraction: jasmine.createSpy('updateInteraction'),
-        updateTurned: jasmine.createSpy('updateTurned'),
-        resetPaths: jasmine.createSpy('resetPaths'),
-        updateTokens: jasmine.createSpy('updateTokens'),
-        drawTokens: jasmine.createSpy('drawTokens'),
-        updateTiles: jasmine.createSpy('updateTiles'),
-        drawTiles: jasmine.createSpy('drawTiles'),
+        update: vi.fn(),
+        draw: vi.fn(),
+        updateInteraction: vi.fn(),
+        updateTurned: vi.fn(),
+        resetPaths: vi.fn(),
+        updateTokens: vi.fn(),
+        drawTokens: vi.fn(),
+        updateTiles: vi.fn(),
+        drawTiles: vi.fn(),
 
-        tokenViewById: jasmine.createSpy('tokenViewById').and.returnValue(null),
-        tokenViewByTrackingId: jasmine.createSpy('tokenViewByTrackingId').and.returnValue(null),
-        tileViewById: jasmine.createSpy('tileViewById').and.returnValue(null),
-        markerViewById: jasmine.createSpy('markerViewById').and.returnValue(null),
-        areaEffectViewById: jasmine.createSpy('areaEffectViewById').and.returnValue(null),
-        measurementViewById: jasmine.createSpy('measurementViewById').and.returnValue(null),
+        tokenViewById: vi.fn().mockReturnValue(null),
+        tokenViewByTrackingId: vi.fn().mockReturnValue(null),
+        tileViewById: vi.fn().mockReturnValue(null),
+        markerViewById: vi.fn().mockReturnValue(null),
+        areaEffectViewById: vi.fn().mockReturnValue(null),
+        measurementViewById: vi.fn().mockReturnValue(null),
     }
 }
 
@@ -96,9 +96,9 @@ export function mapComponentStub() {
     return {
         mapContainer: mapContainerStub(),
         trackedObjectsContainer: {
-            update: jasmine.createSpy('update'),
-            draw: jasmine.createSpy('draw'),
-            trackedObjectViewById: jasmine.createSpy('trackedObjectViewById').and.returnValue(null),
+            update: vi.fn(),
+            draw: vi.fn(),
+            trackedObjectViewById: vi.fn().mockReturnValue(null),
         },
         viewport: {
             screenWidth: 1920,
@@ -107,12 +107,12 @@ export function mapComponentStub() {
             zooming: false,
             scale: { x: 1 },
             center: { x: 0, y: 0 },
-            setZoom: jasmine.createSpy('setZoom'),
-            moveCenter: jasmine.createSpy('moveCenter'),
-            fitWorld: jasmine.createSpy('fitWorld'),
-            animate: jasmine.createSpy('animate'),
+            setZoom: vi.fn(),
+            moveCenter: vi.fn(),
+            fitWorld: vi.fn(),
+            animate: vi.fn(),
         },
-        notifyViewportUpdate: jasmine.createSpy('notifyViewportUpdate'),
-        convertScreenToMap: jasmine.createSpy('convertScreenToMap').and.returnValue({ x: 0, y: 0 }),
+        notifyViewportUpdate: vi.fn(),
+        convertScreenToMap: vi.fn().mockReturnValue({ x: 0, y: 0 }),
     }
 }
