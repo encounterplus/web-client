@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, viewChild } from '@angular/core';
 import { FloatingWindowRef } from './floating-window-ref';
-import { HOST_MESSAGE, ReferenceLinks, contentHeightOf, isReadyMessage, referenceToOpen } from './reference-links';
+import { HOST_MESSAGE, HOST_PROTOCOL, ReferenceLinks, contentHeightOf, isReadyMessage, referenceToOpen } from './reference-links';
+import { DiceHandoff, diceHandoff, diceLanded } from './dice-handoff';
+import { DiceService } from 'src/app/shared/services/dice.service';
+import { DataService } from 'src/app/shared/services/data.service';
 
 /**
  * A floating window's content that is a page of its own, such as a character sheet or a stat block.
@@ -17,6 +20,10 @@ import { HOST_MESSAGE, ReferenceLinks, contentHeightOf, isReadyMessage, referenc
  * The height of the first page it loads goes to its window, which may fit itself to it (a stat
  * block, not a sheet): measured here when the page is on this page's origin, else as the page's
  * own `encounterplus:size`, which the sheet SDK posts once it has loaded.
+ *
+ * A page's rolls are thrown over the whole client, not within the frame: the page hands each roll
+ * over (`encounterplus:dice`), and is answered once its dice have landed
+ * (`encounterplus:diceLanded`), the roll's message held back from the log until then.
  */
 @Component({
   selector: 'app-iframe-content',
@@ -36,6 +43,8 @@ export class IframeContentComponent {
   private readonly frame = viewChild.required<ElementRef<HTMLIFrameElement>>('frame')
   private readonly window = inject(FloatingWindowRef, { optional: true })
   private readonly references = inject(ReferenceLinks)
+  private readonly dice = inject(DiceService)
+  private readonly data = inject(DataService)
 
   /** Pages loaded since the address it opened with: past the first, it navigated elsewhere. */
   private loads = 0
@@ -76,9 +85,25 @@ export class IframeContentComponent {
       }
       return
     }
+    const handoff = diceHandoff(event.data)
+    if (handoff) {
+      void this.throwDice(handoff, frame, origin)
+      return
+    }
     const reference = referenceToOpen(event.data)
     if (reference) {
       this.references.open(reference)
+    }
+  }
+
+  /** Throws a page's roll, as this browser's own, and tells the page once the dice have landed. */
+  private async throwDice(handoff: DiceHandoff, frame: Window, origin: string) {
+    const state = this.data.state
+    const animated = await this.dice.throwOwn(handoff.roll, handoff.messageId, state.userColor, state.runMode)
+    try {
+      frame.postMessage(diceLanded(handoff.id, animated, HOST_PROTOCOL), origin)
+    } catch {
+      // the window closed meanwhile
     }
   }
 

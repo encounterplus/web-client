@@ -36,6 +36,7 @@ import { FloatingWindowService, SHEET_SIZE } from './core/floating-window/floati
 import { STAT_BLOCK_SIZE, characterWindow, entityWindow, windowCharacterId, windowEntityReference, windowReference, windowUrl } from './core/floating-window/windows';
 import { characterRow } from './shared/models/character';
 import { Message } from './shared/models/message';
+import { DiceService } from './shared/services/dice.service';
 import { Game, emptyGame } from './shared/models/game';
 import { Screen } from './shared/models/screen';
 import { ActiveCombatant, Role } from './shared/models/combatant';
@@ -142,9 +143,17 @@ export class AppComponent implements OnInit, AfterViewInit {
   @ViewChild(ToastListComponent)
   public toastListComponent!: ToastListComponent;
 
-  constructor(private metaService: Meta, private dataService: DataService, private toastService: ToastService, private modalService: NgbModal, private cdr: ChangeDetectorRef, private session: SessionService, private windows: FloatingWindowService) {
+  constructor(private metaService: Meta, private dataService: DataService, private toastService: ToastService, private modalService: NgbModal, private cdr: ChangeDetectorRef, private session: SessionService, private windows: FloatingWindowService, private dice: DiceService) {
     this.state = new AppState();
     this.screen = signal(this.state.screen)
+
+    // this client's own rolls join the log once their dice have landed, unless the log was read
+    // again meanwhile and has them
+    this.dice.released.subscribe(message => {
+      if (!this.state.messages.some(logged => logged.id == message.id)) {
+        this.addMessage(message)
+      }
+    })
 
     // a signed-in player's tokens follow their session: signing in or out, and `sessionUpdated`
     effect(() => {
@@ -362,6 +371,20 @@ export class AppComponent implements OnInit, AfterViewInit {
       }
       return false
     })
+  }
+
+  /** Adds a message to the log, read at once when the log is open. */
+  private addMessage(message: Message) {
+    this.state.messages.push(message);
+
+    if (this.showMessages) {
+      let lastHost = localStorage.getItem("lastSuccessfullHost");
+      localStorage.setItem("readMessages", JSON.stringify({ "lastHost": lastHost, seenCount: this.state.messages.length }));
+      this.state.readCount = this.state.messages.length;
+    }
+
+    this.updateMessages([...this.state.messages])
+    this.unreadMessages.set(this.state.messages.length - this.state.readCount)
   }
 
   // main websocket event handler
@@ -1005,16 +1028,18 @@ export class AppComponent implements OnInit, AfterViewInit {
       }
 
       case WSEventName.messageCreated: {
-        this.state.messages.push(event.data);
-        
-        if (this.showMessages) {
-          let lastHost = localStorage.getItem("lastSuccessfullHost");
-          localStorage.setItem("readMessages", JSON.stringify({ "lastHost": lastHost, seenCount: this.state.messages.length }));
-          this.state.readCount = this.state.messages.length;
+        // the answer to this client's own `/roll`, which the broadcast brings to the log too
+        if (event.responseId) {
+          break;
         }
-
-        this.updateMessages([...this.state.messages])
-        this.unreadMessages.set(this.state.messages.length - this.state.readCount)
+        const message = event.data as Message
+        // this client's own roll joins the log once its dice have landed; anyone else's throws
+        // its dice as it joins
+        if (this.dice.takes(message)) {
+          break;
+        }
+        this.dice.throwOthers(message, this.state.runMode)
+        this.addMessage(message)
         break;
       }
 

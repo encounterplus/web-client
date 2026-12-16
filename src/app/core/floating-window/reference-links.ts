@@ -9,8 +9,11 @@ import { referenceWindow } from './windows';
  */
 export const HOST_PROTOCOL = 1
 
-/** Told to each page a window loads: the client shows it and opens its reference links itself. */
-export const HOST_MESSAGE = { type: 'encounterplus:host', version: HOST_PROTOCOL } as const
+/**
+ * Told to each page a window loads: the client shows it and opens its reference links itself, and
+ * throws the dice of the page's rolls (`dice`), which the page hands over (`encounterplus:dice`).
+ */
+export const HOST_MESSAGE = { type: 'encounterplus:host', version: HOST_PROTOCOL, dice: true } as const
 
 /** A reference a page asks the client to open: a path on the app's server, and what to call it. */
 export interface ReferenceToOpen {

@@ -7,6 +7,7 @@ import { AppState, RunMode } from 'src/app/shared/models/app-state';
 import { Loader } from '../map/models/loader';
 import { SessionService } from 'src/app/shared/services/session.service';
 import { CharacterRow, characterRow } from 'src/app/shared/models/character';
+import { DICE_MATERIALS, DiceService, SHOWN_DICE_OPTIONS, ShownDice } from 'src/app/shared/services/dice.service';
 
 @Component({
     selector: 'ngbd-modal-basic',
@@ -40,7 +41,12 @@ export class SettingsModalComponent implements OnInit {
   playVideoAssets: boolean = true
   softEdges: boolean = true
 
-  constructor(public modalInstance: NgbActiveModal, private dataService: DataService, public session: SessionService) { 
+  readonly shownDiceOptions = SHOWN_DICE_OPTIONS
+  readonly diceMaterials = DICE_MATERIALS
+  shownDice: ShownDice = 'mine'
+  diceMaterial: string = DICE_MATERIALS[0].value
+
+  constructor(public modalInstance: NgbActiveModal, private dataService: DataService, public session: SessionService, private dice: DiceService) { 
   }
 
   /** How the signed-in role reads to people. */
@@ -79,6 +85,11 @@ export class SettingsModalComponent implements OnInit {
     localStorage.setItem("playVideoAssets", `${this.playVideoAssets}`)
     localStorage.setItem("softEdges", `${this.softEdges}`)
     localStorage.setItem("runMode", `${this.runMode}`)
+    this.dice.setShown(this.shownDice)
+    this.dice.material = this.diceMaterial
+    if (this.shownDice == 'none') {
+      this.dice.clear()
+    }
 
     // update server
     this.dataService.send({name: WSEventName.clientUpdated, data: {name: this.name, color: this.color}})
@@ -118,5 +129,7 @@ export class SettingsModalComponent implements OnInit {
     this.playVideoAssets = Loader.playsVideoAssets
     this.softEdges = (localStorage.getItem("softEdges") || "true") == "true"
     this.runMode = this.state.runMode
+    this.shownDice = this.dice.shown(this.state.runMode)
+    this.diceMaterial = this.dice.material
   }
 }

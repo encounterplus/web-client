@@ -77,6 +77,23 @@
   </div>
 
   <div class="mb-2">
+    <label for="shownDice" class="form-label">3D Dice</label>
+    <div class="input-group">
+      <select [(ngModel)]="shownDice" class="form-select" id="shownDice" aria-label="Whose dice to show">
+        @for (option of shownDiceOptions; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+      <select [(ngModel)]="diceMaterial" class="form-select" id="diceMaterial" aria-label="Your dice's material" [disabled]="shownDice == 'none'">
+        @for (material of diceMaterials; track material.value) {
+          <option [value]="material.value">{{ material.label }}</option>
+        }
+      </select>
+    </div>
+    <div class="form-text">Whose dice roll across the screen, and what yours are made of, in your colour. The GM's dice keep their own colour.</div>
+  </div>
+
+  <div class="mb-2">
     <label for="maxFPS" class="form-label">Max FPS</label>
     <select [(ngModel)]="maxFPS" class="form-control" id="maxFPS">
       @for (fps of maxFPSOptions; track fps; let i = $index) {

@@ -13,6 +13,7 @@ import { EMPTY, Subject } from 'rxjs';
 import { AppComponent } from './app.component';
 import { AppState, RunMode } from './shared/models/app-state';
 import { DataService } from './shared/services/data.service';
+import { DiceService } from './shared/services/dice.service';
 import { Token } from './shared/models/token';
 import { WSEvent, WSEventName } from './shared/models/wsevent';
 import { MapLayer } from './shared/models/map';
@@ -460,6 +461,25 @@ describe('AppComponent websocket events', () => {
       send(WSEventName.messageCreated, minimalMessage({ id: "msg-1" }));
       expect(app.state.messages.map(message => message.id)).toEqual(["msg-1"]);
       expect(app.unreadMessages()).toBe(1);
+    });
+
+    it('leaves the answer to its own roll out of the log: the broadcast brings it', () => {
+      app.handleEvent({ name: WSEventName.messageCreated, responseId: "wc1", data: minimalMessage({ id: "msg-1" }) });
+      expect(app.state.messages).toEqual([]);
+    });
+
+    it('logs its own roll once its dice have landed', () => {
+      const dice = TestBed.inject(DiceService);
+      dice.hold("msg-1");
+      send(WSEventName.messageCreated, minimalMessage({ id: "msg-1" }));
+      expect(app.state.messages).toEqual([]);
+      dice.release("msg-1");
+      expect(app.state.messages.map(message => message.id)).toEqual(["msg-1"]);
+      // once only, even when handed back again
+      dice.hold("msg-1");
+      dice.takes(minimalMessage({ id: "msg-1" }));
+      dice.release("msg-1");
+      expect(app.state.messages.length).toBe(1);
     });
 
     it('stores the interaction mode', () => {

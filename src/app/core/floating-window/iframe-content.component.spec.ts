@@ -142,7 +142,7 @@ describe('IframeContentComponent', () => {
 
     it('tells each page it loads that it is the host, on the app\'s origin only', () => {
       load();
-      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
+      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1, dice: true }, APP_ORIGIN);
       load();
       expect(posted).toHaveBeenCalledTimes(2);
     });
@@ -156,7 +156,7 @@ describe('IframeContentComponent', () => {
 
     it('tells a page that says it loaded again', () => {
       receive({ type: 'encounterplus:ready', version: 1 });
-      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1 }, APP_ORIGIN);
+      expect(posted).toHaveBeenCalledExactlyOnceWith({ type: 'encounterplus:host', version: 1, dice: true }, APP_ORIGIN);
     });
 
     it('opens the references its page asks for', () => {

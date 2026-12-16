@@ -6,6 +6,7 @@ import { Utils } from 'src/app/shared/utils';
 import { Message, MessageType } from 'src/app/shared/models/message';
 import { WSEventName } from 'src/app/shared/models/wsevent';
 import { SessionService } from 'src/app/shared/services/session.service';
+import { DiceService, diceOfMessage } from 'src/app/shared/services/dice.service';
 
 @Component({
   selector: 'app-message-list',
@@ -28,7 +29,7 @@ export class MessageListComponent implements OnInit {
 
   messageInput: string = "";
 
-  constructor(private element: ElementRef/*, private lightbox: Lightbox*/, private dataService: DataService, private sessionService: SessionService) {
+  constructor(private element: ElementRef/*, private lightbox: Lightbox*/, private dataService: DataService, private sessionService: SessionService, private dice: DiceService) {
   }
 
   onEnter() {
@@ -158,8 +159,31 @@ export class MessageListComponent implements OnInit {
       content: text,
       created: new Date(),
     };
-    this.dataService.send({ name: WSEventName.createMessage, data: message });
+    if (/^\/r(oll)?\s/i.test(text)) {
+      void this.roll(message);
+    } else {
+      this.dataService.send({ name: WSEventName.createMessage, data: message });
+    }
     this.scrollToBottom();
+  }
+
+  /**
+   * Sends a `/roll` command as a request: the app answers with the message it logged, whose dice
+   * are thrown here while the message waits to join the log until they land.
+   */
+  private async roll(message: Message) {
+    let answer;
+    try {
+      answer = await this.dataService.request(WSEventName.createMessage, message);
+    } catch {
+      // no answer: the log still gets the message, without dice
+      return;
+    }
+    if (answer.name != WSEventName.messageCreated || !answer.data?.id) {
+      return;
+    }
+    const logged = answer.data as Message;
+    await this.dice.throwOwn(diceOfMessage(logged), logged.id, logged.color || this.dataService.state.userColor, this.dataService.state.runMode);
   }
 
   private onItemElementsChanged(): void {
