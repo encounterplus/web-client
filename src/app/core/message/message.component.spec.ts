@@ -95,6 +95,18 @@ describe('MessageComponent', () => {
       expect(outcome.style.color).toBe("rgb(232, 185, 49)");
     });
 
+    it('shows the symbols a system\'s dice rolled, by name', () => {
+      render(minimalMessage({ type: MessageType.roll, content: {
+        formula: "2dS", detail: "(SS, F)", symbols: { success: 2, failure: 1 }
+      } }));
+      expect(fixture.nativeElement.querySelector('.roll-symbols').textContent).toBe("failure 1 · success 2");
+    });
+
+    it('shows no symbols for a roll without them', () => {
+      render(minimalMessage({ type: MessageType.roll, content: { formula: "1d20" } }));
+      expect(fixture.nativeElement.querySelector('.roll-symbols')).toBeNull();
+    });
+
     it('shows no outcome for a roll without one', () => {
       render(minimalMessage({ type: MessageType.roll, content: { formula: "1d20" } }));
       expect(fixture.nativeElement.querySelector('.roll-outcome')).toBeNull();

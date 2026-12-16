@@ -1,6 +1,6 @@
 import { Component, OnInit, Input, ChangeDetectionStrategy } from '@angular/core';
 import { Message, MessageType } from 'src/app/shared/models/message';
-import { DiceRoll, DiceRollType } from 'src/app/shared/models/dice-roll';
+import { DiceRoll, DiceRollType, symbolsText } from 'src/app/shared/models/dice-roll';
 
 // A table roll's details nest arbitrarily deep: a detail either carries a value
 // or fans out into further rolls, so the flattened result mirrors that shape.
@@ -39,6 +39,11 @@ export class MessageComponent implements OnInit {
 
   get roll(): DiceRoll {
     return this.message.content as DiceRoll;
+  }
+
+  /** What the roll's dice show besides their values, `failure 1 · success 3`; empty without. */
+  get symbols(): string {
+    return symbolsText(this.roll);
   }
 
   get rollColor(): string {
