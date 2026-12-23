@@ -90,17 +90,14 @@ jobs:
             echo "WEBCLIENT_DISCORD_WEBHOOK_URL is not set, skipping"
             exit 0
           fi
-          # embed descriptions are capped at 4096 characters
-          gh release view "$TAG" --json name,url,body,isPrerelease | jq '{
-            username: "Encounter+ Web Client",
-            embeds: [{
-              title: ("Web Client " + .name + (if .isPrerelease then " (pre-release)" else "" end)),
-              url: .url,
-              description: (if (.body | length) > 4000 then .body[:4000] + "…" else .body end),
-              color: (if .isPrerelease then 15105570 else 5763719 end)
-            }]
-          }' > "$RUNNER_TEMP/discord.json"
-          curl --fail-with-body --silent --show-error \
-            -H "Content-Type: application/json" \
-            --data @"$RUNNER_TEMP/discord.json" \
-            "$WEBCLIENT_DISCORD_WEBHOOK_URL"
+          kind="Version"
+          if [[ "$TAG" == *-* ]]; then
+            kind="Pre-release version"
+          fi
+          url="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          jq -n --arg c "${kind} **${TAG}** of the Web Client is available: ${url}" \
+            '{content: $c, allowed_mentions: {parse: []}}' \
+            | curl --fail-with-body --silent --show-error \
+                -H "Content-Type: application/json" \
+                --data @- \
+                "$WEBCLIENT_DISCORD_WEBHOOK_URL"
