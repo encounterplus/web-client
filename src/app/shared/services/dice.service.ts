@@ -26,6 +26,7 @@ export const DICE_MATERIALS: ReadonlyArray<{ value: string, label: string }> = [
   { value: 'crystal', label: 'Crystal' },
   { value: 'marble', label: 'Marble' },
   { value: 'galaxy', label: 'Galaxy' },
+  { value: 'lava', label: 'Lava' },
 ];
 
 /** The colour of the GM's dice when their message has none: the log's colour for the GM. */
