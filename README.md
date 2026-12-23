@@ -10,7 +10,8 @@ A browser client for the [Encounter+](https://encounter.plus) virtual tabletop a
 
 | | Version |
 |---|---|
-| Angular (CLI, core, build) | 22.1 |
+| Node.js | 22.22+, 24.15+ or 26+ (Angular's minimum) |
+| Angular (CLI, core, build) | 22.3 |
 | TypeScript | 6.0 |
 | PixiJS | 8.23 |
 | pixi-viewport | 6.0 |
@@ -46,11 +47,11 @@ http://localhost:4200/?remoteHost=192.168.1.10:8080
 |---|---|---|
 | `remoteHost` | `host:port` | Encounter+ server to connect to. Falls back to the last host that connected successfully, then to `window.location.host`. |
 | `viewMode` | `player` (default), `dm`, `spectator` | Controls which content is visible. |
-| `runMode` | `normal`, `tv` | `tv` hides the interactive chrome, such as the zoom controls. Defaults to `tv` when `device` is set. |
+| `runMode` | `normal`, `tv` | `tv` hides the interactive chrome, such as the zoom controls. Falls back to the run mode saved in Settings, then to `tv` when `device` is set. |
 | `device` | e.g. `gameboard` | Marks a dedicated display device. `gameboard` also applies a 1.5× viewport scale. |
 | `interactions` | `all` | Enables every interaction, whatever the screen settings say. |
 
-User preferences (max FPS, video playback, name, selected token, open panel) are kept in `localStorage`.
+User preferences (name and colour, max FPS, video playback, soft fog edges, run mode, dice material and whose dice to show, selected token, open panel) are kept in `localStorage`.
 
 ### Signing in
 
@@ -73,11 +74,16 @@ src/app
 │   ├── toolbar/, zoombar/ on-screen controls
 │   ├── initiative-list/, combatant/
 │   ├── message-list/, message/
-│   ├── overlay/, image-handout/, lightbox/, paused/
-│   └── *-modal/           settings, about, entity (ng-bootstrap modals)
+│   ├── character-bar/     a signed-in player's characters, each opening its sheet
+│   ├── resources-bar/     player-visible game resources (read only)
+│   ├── floating-window/   movable windows for sheets, stat blocks and reference links
+│   ├── overlay/, image-handout/, lightbox/, paused/, toast-list/
+│   └── *-modal/           settings, about, sign-in (ng-bootstrap modals)
 └── shared/
     ├── models/            data models mirroring the Encounter+ API (map, token, tile, light, wall, …)
-    ├── services/          DataService (HTTP + WebSocket), ToastService
+    ├── services/          DataService (HTTP + WebSocket), SessionService (sign-in),
+    │                      DiceService (3D dice), ToastService
+    ├── icons/             game-icons glyph map for resource icons
     └── utils.ts
 ```
 
@@ -97,14 +103,21 @@ The Angular UI (initiative, chat, toolbar, overlays) renders from signals. The m
 ```
 mapLayer: background → bottom tiles → grid → middle tiles → top tiles → drawings
 lights → paths → auras → area effects → measurements → markers
-monsters → vision / fog → effects → players → overlay
+monsters → vision / fog → effects → players → tools → overlay
 ```
 
 - **Layers** (`layers/*-layer.ts`) own a collection of models and manage their views.
 - **Views** (`views/*-view.ts`) draw a single object: a token, tile, aura, marker, area effect, measurement or pointer. `asset-artwork` / `asset-sprite` / `split-alpha-video` handle image and video assets.
-- **Models** (`models/`) cover grid geometry (`square-grid`, `hex-grid`) and the shared asset `Loader`.
+- **Models** (`models/`) cover grid geometry (`square-grid`, `hex-grid`), measuring, snapping, hit testing, area-effect geometry and the shared asset `Loader`.
+- **Tools** (`tools/`) let players place measurements and area effects. They draw their drafts in the tools layer and send the result to the server through `MapContainer.change`.
 - **Renderers** (`renderers/vision-renderer.ts`) compute line of sight and fog from walls, lights and token sight.
 - `TrackedObjectsContainer` shows tracked objects (physical tokens and pointers that a touch-enabled table display reports).
+
+### Floating windows and dice
+
+Character sheets, stat blocks and the links inside them open in floating windows (`core/floating-window`) that load the app's pages in an iframe. Windows remember where they were left, and entity windows fit their height to the page before they show.
+
+`DiceService` throws 3D dice for roll messages. The renderer is the app's own `ep-dice.js`, loaded from the server the first time dice are thrown; an app without it shows no dice. Settings chooses the dice material and whose dice this browser shows.
 
 ## Build
 
@@ -114,7 +127,7 @@ npm run build:prod     # production build → dist/web-client/browser
 npm run package        # production build + zip → dist/web-client.zip
 ```
 
-`dist/web-client.zip` is the archive Encounter+ imports. `node scripts/package.mjs` packs an existing production build without rebuilding.
+`dist/web-client.zip` is the archive Encounter+ imports. `node scripts/package.mjs` packs an existing production build without rebuilding; it also writes a legacy `meta.json` (`scripts/legacy-meta.mjs`) for older app builds that read the version from it.
 
 ## Releasing
 
@@ -127,7 +140,9 @@ git push --follow-tags
 
 The tag triggers the Release workflow (`.github/workflows/release.yml`). It builds with the production configuration and publishes `web-client.zip` and `manifest.json` as a GitHub release titled `v0.9.18`. A pre-release suffix (`npm version 0.9.18-beta`) publishes a pre-release; Encounter+ lists it but never offers it as an update. The workflow refuses to release when the tag, `package.json` and `src/manifest.json` disagree.
 
-To rebuild an existing release, run the Release workflow manually with its tag. The assets are replaced.
+A newly created release is announced in Discord through the `WEBCLIENT_DISCORD_WEBHOOK_URL` repository secret. Without the secret the step is skipped, and a failed announcement doesn't fail the run.
+
+To rebuild an existing release, run the Release workflow manually with its tag. The assets are replaced, and Discord isn't notified again.
 
 ## Tests
 

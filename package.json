@@ -9,7 +9,6 @@
     "package": "npm run build:prod && node scripts/package.mjs",
     "test": "ng test",
     "test:ci": "ng test --watch=false",
-    "lint": "ng lint",
     "version": "node scripts/sync-version.mjs && git add src/manifest.json"
   },
   "private": true,
