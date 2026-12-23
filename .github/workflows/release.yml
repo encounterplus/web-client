@@ -6,6 +6,10 @@
 # pre-release, which the app lists but never offers as an update.
 #
 # Run it by hand with an existing tag to rebuild that release; its assets are replaced.
+#
+# A newly created release is announced in Discord through the WEBCLIENT_DISCORD_WEBHOOK_URL
+# repository secret (a channel webhook URL). Rebuilding an existing release doesn't announce it
+# again, and without the secret the step is skipped.
 
 name: Release
 
@@ -57,6 +61,7 @@ jobs:
         run: node scripts/package.mjs
 
       - name: Publish release
+        id: publish
         run: |
           cp "$BUILD_DIR/manifest.json" dist/manifest.json
           if gh release view "$TAG" > /dev/null 2>&1; then
@@ -71,4 +76,31 @@ jobs:
               --generate-notes \
               --verify-tag \
               "${flags[@]}"
+            echo "created=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # a failed announcement doesn't fail the run: the release is already out
+      - name: Notify Discord
+        if: steps.publish.outputs.created == 'true'
+        continue-on-error: true
+        env:
+          WEBCLIENT_DISCORD_WEBHOOK_URL: ${{ secrets.WEBCLIENT_DISCORD_WEBHOOK_URL }}
+        run: |
+          if [[ -z "$WEBCLIENT_DISCORD_WEBHOOK_URL" ]]; then
+            echo "WEBCLIENT_DISCORD_WEBHOOK_URL is not set, skipping"
+            exit 0
+          fi
+          # embed descriptions are capped at 4096 characters
+          gh release view "$TAG" --json name,url,body,isPrerelease | jq '{
+            username: "Encounter+ Web Client",
+            embeds: [{
+              title: ("Web Client " + .name + (if .isPrerelease then " (pre-release)" else "" end)),
+              url: .url,
+              description: (if (.body | length) > 4000 then .body[:4000] + "…" else .body end),
+              color: (if .isPrerelease then 15105570 else 5763719 end)
+            }]
+          }' > "$RUNNER_TEMP/discord.json"
+          curl --fail-with-body --silent --show-error \
+            -H "Content-Type: application/json" \
+            --data @"$RUNNER_TEMP/discord.json" \
+            "$WEBCLIENT_DISCORD_WEBHOOK_URL"
